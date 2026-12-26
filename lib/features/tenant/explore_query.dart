@@ -16,6 +16,7 @@ class ExploreQuery {
     this.sort = ExploreSort.recommended,
     this.wifiAvailable,
     this.furnishing,
+    this.availableOnly = false,
   });
 
   static const minLimit = 4000;
@@ -32,6 +33,7 @@ class ExploreQuery {
   final ExploreSort sort;
   final bool? wifiAvailable;
   final FurnishingPreference? furnishing;
+  final bool availableOnly;
 
   bool get hasSheetFilters =>
       minBudget != minLimit ||
@@ -42,7 +44,8 @@ class ExploreQuery {
       gender != null ||
       sort != ExploreSort.recommended ||
       wifiAvailable != null ||
-      furnishing != null;
+      furnishing != null ||
+      availableOnly;
 
   ExploreQuery copyWith({
     String? query,
@@ -62,6 +65,7 @@ class ExploreQuery {
     bool clearWifiAvailable = false,
     FurnishingPreference? furnishing,
     bool clearFurnishing = false,
+    bool? availableOnly,
   }) {
     return ExploreQuery(
       query: query ?? this.query,
@@ -77,6 +81,7 @@ class ExploreQuery {
           ? null
           : (wifiAvailable ?? this.wifiAvailable),
       furnishing: clearFurnishing ? null : (furnishing ?? this.furnishing),
+      availableOnly: availableOnly ?? this.availableOnly,
     );
   }
 
@@ -117,6 +122,9 @@ class ExploreQuery {
     final selectedFurnishing = furnishing;
     if (selectedFurnishing != null &&
         !pgHasFurnishing(pg, selectedFurnishing)) {
+      return false;
+    }
+    if (availableOnly && pg.bedsAvailable <= 0) {
       return false;
     }
     return true;

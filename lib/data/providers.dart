@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -60,8 +61,18 @@ class OwnerBedsNotifier extends PersistedListNotifier<Bed> {
 
   bool assignTenant(Tenant tenant) {
     final bed = state.where((item) => item.id == tenant.bedId).firstOrNull;
+    final room = bed == null
+        ? null
+        : ref
+              .read(roomsProvider)
+              .where((item) => item.id == bed.roomId)
+              .firstOrNull;
     if (bed == null ||
-        (bed.status != BedStatus.vacant && bed.tenantId != tenant.id)) {
+        room == null ||
+        bed.status != BedStatus.vacant ||
+        bed.tenantId != null ||
+        tenant.pgId != room.pgId ||
+        ref.read(tenantsProvider).any((existing) => existing.id == tenant.id)) {
       return false;
     }
     ref.read(tenantsProvider.notifier).upsert(tenant);
@@ -905,6 +916,37 @@ final complaintsProvider =
       ComplaintsNotifier.new,
     );
 
+final complaintClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+final activeComplaintsProvider = Provider<List<Complaint>>((ref) {
+  final complaints = ref.watch(complaintsProvider);
+  final now = ref.watch(complaintClockProvider)();
+  final visible = <Complaint>[];
+  DateTime? nextExpiry;
+
+  for (final complaint in complaints) {
+    if (!complaint.isVisibleAt(now)) {
+      continue;
+    }
+    visible.add(complaint);
+    if (complaint.status == ComplaintStatus.resolved &&
+        complaint.resolvedAt != null) {
+      final expiry = complaint.resolvedAt!.add(const Duration(hours: 24));
+      if (nextExpiry == null || expiry.isBefore(nextExpiry)) {
+        nextExpiry = expiry;
+      }
+    }
+  }
+
+  if (nextExpiry != null) {
+    final timer = Timer(nextExpiry.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return visible;
+});
+
 class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
   @override
   List<Complaint> build() {
@@ -975,10 +1017,19 @@ class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
   }
 
   void setStatus(String id, ComplaintStatus status) {
+    final now = DateTime.now();
     state = [
       for (final complaint in state)
         if (complaint.id == id)
-          complaint.copyWith(status: status)
+          complaint.copyWith(
+            status: status,
+            resolvedAt: status == ComplaintStatus.resolved
+                ? complaint.status == ComplaintStatus.resolved
+                      ? complaint.resolvedAt ?? now
+                      : now
+                : null,
+            clearResolvedAt: status != ComplaintStatus.resolved,
+          )
         else
           complaint,
     ];
@@ -987,6 +1038,7 @@ class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
 
   void respond(String id, ComplaintStatus status, String response) {
     final trimmed = response.trim();
+    final now = DateTime.now();
     state = [
       for (final complaint in state)
         if (complaint.id == id)
@@ -994,7 +1046,14 @@ class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
             status: status,
             response: trimmed,
             clearResponse: trimmed.isEmpty,
-            respondedAt: trimmed.isEmpty ? null : DateTime.now(),
+            respondedAt: trimmed.isEmpty ? null : now,
+            clearRespondedAt: trimmed.isEmpty,
+            resolvedAt: status == ComplaintStatus.resolved
+                ? complaint.status == ComplaintStatus.resolved
+                      ? complaint.resolvedAt ?? now
+                      : now
+                : null,
+            clearResolvedAt: status != ComplaintStatus.resolved,
           )
         else
           complaint,
@@ -1225,6 +1284,25 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
     state = [booking, ...state];
     persist();
   }
+
+  void markActualMoveOut(String bookingId, DateTime movedOutAt) {
+    if (!state.any(
+      (booking) =>
+          booking.id == bookingId &&
+          booking.status == BookingStatus.confirmed &&
+          booking.actualMoveOutAt == null,
+    )) {
+      return;
+    }
+    state = [
+      for (final booking in state)
+        if (booking.id == bookingId)
+          booking.copyWith(actualMoveOutAt: movedOutAt)
+        else
+          booking,
+    ];
+    persist();
+  }
 }
 
 final tenantRequestsProvider =
@@ -1358,8 +1436,12 @@ class LeaveRequestsNotifier extends PersistedListNotifier<LeaveRequest> {
     if (request == null || request.status != LeaveRequestStatus.approved) {
       return false;
     }
+    final completedAt = DateTime.now();
+    ref
+        .read(bookingsProvider.notifier)
+        .markActualMoveOut(request.bookingId, completedAt);
     ref.read(ownerBedsProvider.notifier).markVacant(request.bedId);
-    _update(id, status: LeaveRequestStatus.completed);
+    _update(id, status: LeaveRequestStatus.completed, updatedAt: completedAt);
     return true;
   }
 
@@ -1368,8 +1450,9 @@ class LeaveRequestsNotifier extends PersistedListNotifier<LeaveRequest> {
     required LeaveRequestStatus status,
     String? ownerResponse,
     bool clearOwnerResponse = false,
+    DateTime? updatedAt,
   }) {
-    final now = DateTime.now();
+    final timestamp = updatedAt ?? DateTime.now();
     state = [
       for (final request in state)
         if (request.id == id)
@@ -1377,7 +1460,7 @@ class LeaveRequestsNotifier extends PersistedListNotifier<LeaveRequest> {
             status: status,
             ownerResponse: ownerResponse,
             clearOwnerResponse: clearOwnerResponse,
-            updatedAt: now,
+            updatedAt: timestamp,
           )
         else
           request,
@@ -1408,6 +1491,37 @@ class SavedPgsNotifier extends Notifier<Set<String>> {
     ref
         .read(localDataStoreProvider)
         .writeJson(LocalDataKeys.savedPgs, state.toList()..sort());
+  }
+}
+
+final recentlyViewedPgsProvider =
+    NotifierProvider<RecentlyViewedPgsNotifier, List<String>>(
+      RecentlyViewedPgsNotifier.new,
+    );
+
+class RecentlyViewedPgsNotifier extends Notifier<List<String>> {
+  static const _maxItems = 10;
+
+  @override
+  List<String> build() => ref
+      .read(localDataStoreProvider)
+      .readList<String>(
+        key: LocalDataKeys.recentlyViewedPgs,
+        decode: (value) {
+          if (value is! String) {
+            throw const FormatException('Expected a PG ID string.');
+          }
+          return value;
+        },
+        defaults: const [],
+      );
+
+  void record(String pgId) {
+    if (state.isNotEmpty && state.first == pgId) return;
+    state = [pgId, ...state.where((id) => id != pgId)].take(_maxItems).toList();
+    ref
+        .read(localDataStoreProvider)
+        .writeJson(LocalDataKeys.recentlyViewedPgs, state);
   }
 }
 
@@ -1485,18 +1599,35 @@ class RentLedgerNotifier extends Notifier<RentLedger> {
 final rentRowsProvider = Provider<List<RentRow>>((ref) {
   final ledger = ref.watch(rentLedgerProvider);
   final pg = ref.watch(ownerPgProvider);
+  return rentRowsForPg(
+    pgId: pg.id,
+    ledger: ledger,
+    rooms: ref.watch(roomsProvider),
+    beds: ref.watch(ownerBedsProvider),
+    tenants: ref.watch(tenantsProvider),
+  );
+});
+
+List<RentRow> rentRowsForPg({
+  required String pgId,
+  required RentLedger ledger,
+  required List<Room> rooms,
+  required List<Bed> beds,
+  required List<Tenant> tenants,
+}) {
   final pgRooms = [
-    for (final room in ref.watch(roomsProvider))
-      if (room.pgId == pg.id) room,
+    for (final room in rooms)
+      if (room.pgId == pgId) room,
   ];
   final roomIds = pgRooms.map((room) => room.id).toSet();
-  final tenants = {
-    for (final tenant in ref.watch(tenantsProvider)) tenant.id: tenant,
+  final tenantsById = {
+    for (final tenant in tenants)
+      if (tenant.pgId == pgId) tenant.id: tenant,
   };
-  final rooms = {for (final room in pgRooms) room.id: room};
+  final roomsById = {for (final room in pgRooms) room.id: room};
   final rows = <RentRow>[];
 
-  for (final bed in ref.watch(ownerBedsProvider)) {
+  for (final bed in beds) {
     if (!roomIds.contains(bed.roomId)) {
       continue;
     }
@@ -1504,8 +1635,8 @@ final rentRowsProvider = Provider<List<RentRow>>((ref) {
     if (tenantId == null || bed.status == BedStatus.vacant) {
       continue;
     }
-    final tenant = tenants[tenantId];
-    final room = rooms[bed.roomId];
+    final tenant = tenantsById[tenantId];
+    final room = roomsById[bed.roomId];
     if (tenant == null || room == null) {
       continue;
     }
@@ -1524,7 +1655,7 @@ final rentRowsProvider = Provider<List<RentRow>>((ref) {
 
   rows.sort((a, b) => a.bed.id.compareTo(b.bed.id));
   return rows;
-});
+}
 
 RentCollectionStatus _defaultRentStatus(Bed bed, DateTime month) {
   final seeded = month.year == 2026 && month.month == 11;

@@ -28,6 +28,16 @@ class _PgDetailPageState extends ConsumerState<PgDetailPage> {
   int _selected = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(recentlyViewedPgsProvider.notifier).record(widget.pgId);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final listings = ref.watch(listingsProvider);
     final bookings = ref.watch(bookingsProvider);
@@ -67,7 +77,8 @@ class _PgDetailPageState extends ConsumerState<PgDetailPage> {
       (booking) =>
           booking.pgId == pg.id &&
           booking.phone == user?.phone &&
-          booking.status != BookingStatus.cancelled,
+          booking.status != BookingStatus.cancelled &&
+          booking.actualMoveOutAt == null,
     );
     final gradient = _detailGradient(pg.name);
     final canBook = openings.isNotEmpty && !requested;

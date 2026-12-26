@@ -40,7 +40,7 @@ class WardenHomePage extends ConsumerWidget {
         .where((bed) => bed.status == BedStatus.vacant)
         .length;
     final complaints = [
-      for (final complaint in ref.watch(complaintsProvider))
+      for (final complaint in ref.watch(activeComplaintsProvider))
         if (complaint.pgId == staff?.pgId &&
             complaint.status != ComplaintStatus.resolved)
           complaint,
@@ -257,9 +257,16 @@ class _ComplaintAttentionCard extends ConsumerWidget {
               if (complaint.status == ComplaintStatus.open)
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => ref
-                        .read(complaintsProvider.notifier)
-                        .setStatus(complaint.id, ComplaintStatus.inProgress),
+                    onPressed: () {
+                      ref
+                          .read(complaintsProvider.notifier)
+                          .setStatus(complaint.id, ComplaintStatus.inProgress);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Complaint moved to in progress.'),
+                        ),
+                      );
+                    },
                     child: const Text('Start'),
                   ),
                 )
@@ -268,9 +275,14 @@ class _ComplaintAttentionCard extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton(
-                  onPressed: () => ref
-                      .read(complaintsProvider.notifier)
-                      .setStatus(complaint.id, ComplaintStatus.resolved),
+                  onPressed: () {
+                    ref
+                        .read(complaintsProvider.notifier)
+                        .setStatus(complaint.id, ComplaintStatus.resolved);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Complaint resolved.')),
+                    );
+                  },
                   child: const Text('Resolve'),
                 ),
               ),

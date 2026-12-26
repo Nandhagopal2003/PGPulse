@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
+import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/explore_query.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
+import 'package:pgpulse/features/tenant/rent_payment_details_page.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
-import 'package:pgpulse/screens/explore/pg_card.dart';
 import 'package:pgpulse/screens/my_stay/active_stay_card.dart';
 
 const _homeAreas = ['Ambattur', 'OMR', 'Thoraipakkam', 'Tambaram', 'Guindy'];
@@ -21,17 +22,18 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final allListings = ref.watch(listingsProvider);
-    final amenityFilters = ref.watch(exploreAmenityFiltersProvider);
-    final listings = allListings
-        .where(
-          ExploreQuery(
-            wifiAvailable: amenityFilters.wifiAvailable,
-            furnishing: amenityFilters.furnishing,
-          ).matches,
-        )
-        .toList();
-    final saved = ref.watch(savedPgsProvider);
-    final activeStay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
+    final bookings = ref.watch(bookingsProvider);
+    final inventory = [
+      for (final pg in allListings)
+        pg.copyWith(bedsAvailable: listedBeds(pg, bookings)),
+    ];
+    final recentlyViewedIds = ref.watch(recentlyViewedPgsProvider);
+    final recentlyViewedPgs = [
+      for (final id in recentlyViewedIds)
+        for (final pg in inventory)
+          if (pg.id == id) pg,
+    ];
+    final activeStay = _findRentableStay(bookings, user?.phone);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -98,61 +100,40 @@ class HomeScreen extends ConsumerWidget {
           ActiveStayCard(
             stay: activeStay,
             area: _areaFor(allListings, activeStay.pgId),
-            onPayRent: () => _showRentTodo(context),
-          ),
-        ],
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Recommended for you',
-                style: Theme.of(context).textTheme.titleLarge,
+            onPayRent: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RentPaymentDetailsPage(
+                  stay: activeStay,
+                  tenantName: user?.name ?? activeStay.guestName,
+                ),
               ),
             ),
-            TextButton(
-              onPressed: () => _openExplore(ref),
-              child: const Text('See all'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 218,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: listings.take(2).length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, index) {
-              final pg = listings[index];
-              return SizedBox(
-                width: 220,
-                child: PgCard(
-                  pg: pg,
-                  compact: true,
-                  saved: saved.contains(pg.id),
-                  onSave: () =>
-                      ref.read(savedPgsProvider.notifier).toggle(pg.id),
-                  onOpen: () => _openPg(context, pg.id),
-                ),
-              );
-            },
           ),
-        ),
-        const SizedBox(height: 20),
-        Text('Recently viewed', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        // TODO: Replace this sample view-history list with backend data.
-        for (final pg in listings.take(3)) ...[
-          _RecentlyViewedTile(pg: pg, onTap: () => _openPg(context, pg.id)),
-          const SizedBox(height: 8),
         ],
+        const SizedBox(height: 20),
+        Text(
+          'Recently Viewed PGs',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        if (recentlyViewedPgs.isEmpty)
+          Text(
+            'PGs you open while browsing will appear here.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+          )
+        else
+          for (final pg in recentlyViewedPgs.take(3)) ...[
+            _RecentlyViewedPgTile(pg: pg, onTap: () => _openPg(context, pg.id)),
+            const SizedBox(height: 8),
+          ],
       ],
     );
   }
 
   void _openExplore(WidgetRef ref) {
-    ref.read(tenantTabProvider.notifier).select(1);
+    ref.read(tenantTabProvider.notifier).select(TenantTabIndex.discover);
   }
 
   void _openPg(BuildContext context, String pgId) {
@@ -161,13 +142,25 @@ class HomeScreen extends ConsumerWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => PgDetailPage(pgId: pgId)));
   }
 
-  void _showRentTodo(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        // TODO: Connect rent payment to the payment backend.
-        content: Text('Rent payment is not connected yet.'),
-      ),
-    );
+  Booking? _findRentableStay(List<Booking> bookings, String? phone) {
+    if (phone == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (final booking in bookings) {
+      final checkOut = booking.checkOut;
+      if (booking.phone == phone &&
+          booking.status == BookingStatus.confirmed &&
+          booking.actualMoveOutAt == null &&
+          (checkOut == null ||
+              !DateTime(
+                checkOut.year,
+                checkOut.month,
+                checkOut.day,
+              ).isBefore(today))) {
+        return booking;
+      }
+    }
+    return null;
   }
 
   String _areaFor(List<Pg> listings, String pgId) {
@@ -178,8 +171,8 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _RecentlyViewedTile extends StatelessWidget {
-  const _RecentlyViewedTile({required this.pg, required this.onTap});
+class _RecentlyViewedPgTile extends StatelessWidget {
+  const _RecentlyViewedPgTile({required this.pg, required this.onTap});
 
   final Pg pg;
   final VoidCallback onTap;

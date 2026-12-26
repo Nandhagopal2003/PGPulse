@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
+import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/booking_quote.dart';
@@ -12,40 +13,55 @@ import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('20 and 30 day stays price rent, deposit and platform fee', () {
-    final checkIn = DateTime(2026, 12, 1);
-    final month = stayQuote(
-      monthlyRent: 6000,
-      checkIn: checkIn,
-      checkOut: DateTime(2026, 12, 31),
-    );
-    expect(month, isNotNull);
-    expect(month!.days, 30);
-    expect(month.rent, 6000);
-    expect(month.deposit, 6000);
-    expect(month.platformFee, 500);
-    expect(month.total, 12500);
-
-    final shortStay = stayQuote(
-      monthlyRent: 6000,
-      checkIn: checkIn,
-      checkOut: checkoutFor(checkIn, 20),
-    );
-    expect(shortStay!.days, 20);
-    expect(shortStay.rent, 4000);
-    expect(shortStay.deposit, 6000);
-    expect(shortStay.total, 10500);
-
-    expect(
-      stayQuote(
+  test(
+    'first calendar month rent is prorated from the selected move-in date',
+    () {
+      final checkIn = DateTime(2026, 12, 1);
+      final month = stayQuote(
         monthlyRent: 6000,
         checkIn: checkIn,
-        checkOut: checkoutFor(checkIn, 15),
-      ),
-      isNull,
-    );
-    expect(newBookingId(DateTime(2026, 12, 1)), startsWith('PGP-'));
-  });
+        checkOut: DateTime(2026, 12, 31),
+      );
+      expect(month, isNotNull);
+      expect(month!.days, 30);
+      expect(month.monthlyRent, 6000);
+      expect(month.rent, 6000);
+      expect(month.payableDays, 31);
+      expect(month.daysInMonth, 31);
+      expect(month.deposit, 6000);
+      expect(month.platformFee, 500);
+      expect(month.total, 12500);
+
+      final shortStay = stayQuote(
+        monthlyRent: 6000,
+        checkIn: checkIn,
+        checkOut: checkoutFor(checkIn, 20),
+      );
+      expect(shortStay!.days, 20);
+      expect(shortStay.rent, 6000);
+      expect(shortStay.deposit, 6000);
+      expect(shortStay.total, 12500);
+
+      final partialMonth = stayQuote(
+        monthlyRent: 9000,
+        checkIn: DateTime(2026, 12, 15),
+        checkOut: DateTime(2027, 1, 14),
+      );
+      expect(partialMonth!.payableDays, 17);
+      expect(partialMonth.daysInMonth, 31);
+      expect(partialMonth.rent, 4935);
+
+      expect(
+        stayQuote(
+          monthlyRent: 6000,
+          checkIn: checkIn,
+          checkOut: checkoutFor(checkIn, 15),
+        ),
+        isNull,
+      );
+      expect(newBookingId(DateTime(2026, 12, 1)), startsWith('PGP-'));
+    },
+  );
 
   test('vacant beds are available now and a later bed opens on Dec 1', () {
     final guindy = MockData.listings.where((pg) => pg.id == 'pg_guindy').single;
@@ -93,10 +109,18 @@ void main() {
       SessionKeys.role: 'tenant',
     });
     final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+    final existingBookingIds = container
+        .read(bookingsProvider)
+        .map((booking) => booking.id)
+        .toSet();
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: AppTheme.light,
           home: const PgDetailPage(pgId: 'pg_guindy'),
@@ -133,7 +157,7 @@ void main() {
 
     await tester.tap(find.text('20 days'));
     await tester.pumpAndSettle();
-    expect(find.text('Rent · 20 days'), findsOneWidget);
+    expect(find.textContaining('First-month rent ·'), findsOneWidget);
 
     await tester.tap(find.text('Continue to pay'));
     await tester.pumpAndSettle();
@@ -152,5 +176,12 @@ void main() {
     expect(find.textContaining('PGP-'), findsOneWidget);
     expect(find.text('Go to My Stay'), findsOneWidget);
     expect(find.text('Bed booked'), findsOneWidget);
+    final createdBooking = container
+        .read(bookingsProvider)
+        .firstWhere((booking) => !existingBookingIds.contains(booking.id));
+    expect(
+      createdBooking.rent,
+      MockData.listings.singleWhere((pg) => pg.id == 'pg_guindy').priceFrom,
+    );
   });
 }

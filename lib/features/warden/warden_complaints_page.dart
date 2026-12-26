@@ -30,7 +30,7 @@ class _WardenComplaintsPageState extends ConsumerState<WardenComplaintsPage> {
     final assignment = currentWardenAssignment(ref);
     final complaints = [
       for (final complaint in complaintsForRole(
-        complaints: ref.watch(complaintsProvider),
+        complaints: ref.watch(activeComplaintsProvider),
         role: user?.role,
         pgId: assignment?.pgId,
         wardenId: assignment?.id,
@@ -152,9 +152,7 @@ class _Card extends ConsumerWidget {
             filled: false,
             onPressed: complaint.status == ComplaintStatus.inProgress
                 ? null
-                : () => ref
-                      .read(complaintsProvider.notifier)
-                      .setStatus(complaint.id, ComplaintStatus.inProgress),
+                : () => _setStatus(context, ref, ComplaintStatus.inProgress),
           ),
           const SizedBox(height: 8),
           WardenButton(
@@ -162,9 +160,7 @@ class _Card extends ConsumerWidget {
             tamil: 'முடிந்தது',
             onPressed: complaint.status == ComplaintStatus.resolved
                 ? null
-                : () => ref
-                      .read(complaintsProvider.notifier)
-                      .setStatus(complaint.id, ComplaintStatus.resolved),
+                : () => _setStatus(context, ref, ComplaintStatus.resolved),
           ),
           const SizedBox(height: 8),
           WardenButton(
@@ -182,6 +178,19 @@ class _Card extends ConsumerWidget {
             onPressed: phone == null ? null : () => _call(context, phone!),
           ),
         ],
+      ),
+    );
+  }
+
+  void _setStatus(BuildContext context, WidgetRef ref, ComplaintStatus status) {
+    ref.read(complaintsProvider.notifier).setStatus(complaint.id, status);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          status == ComplaintStatus.resolved
+              ? 'Complaint resolved.'
+              : 'Complaint moved to in progress.',
+        ),
       ),
     );
   }

@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/features/owner/beds_page.dart';
+import 'package:pgpulse/features/owner/charges_page.dart';
 import 'package:pgpulse/features/owner/owner_home_page.dart';
 import 'package:pgpulse/features/owner/profile_page.dart';
 import 'package:pgpulse/features/owner/rent_page.dart';
 import 'package:pgpulse/features/owner/tenants_page.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/owner_profile_setup_screen.dart';
-import 'package:pgpulse/data/providers.dart';
-import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/screens/profile/notifications_screen.dart';
 
 class OwnerShell extends ConsumerStatefulWidget {
@@ -25,21 +24,35 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
-    final pg = ref.watch(currentOwnerPgProvider);
-    final pgs = ref.watch(currentOwnerPgsProvider);
     final profileComplete = ref.watch(approvedOwnerProfileCompleteProvider);
     final name = user?.name.trim().isNotEmpty == true ? user!.name : 'Owner';
     final initial = name.substring(0, 1).toUpperCase();
 
     return Scaffold(
       appBar: AppBar(
-        title: _IndexTitle(
-          index: _index,
-          pgName: pg.name,
-          city: pg.area,
-          pgs: pgs,
-          onPgChanged: (id) =>
-              ref.read(selectedOwnerPgIdProvider.notifier).select(id),
+        leadingWidth: 136,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                'assets/brand/PGPulse_app_icon_512.png',
+                width: 26,
+                height: 26,
+                fit: BoxFit.contain,
+                semanticLabel: 'PGPulse',
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'PGPulse',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           IconButton(
@@ -89,6 +102,7 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
           BedsPage(),
           TenantsPage(),
           RentPage(),
+          ChargesPage(),
         ],
       ),
       bottomNavigationBar: Theme(
@@ -138,66 +152,14 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
               selectedIcon: Icon(Icons.receipt_long),
               label: 'Bills',
             ),
+            NavigationDestination(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              selectedIcon: Icon(Icons.account_balance_wallet),
+              label: 'Charges',
+            ),
           ],
         ),
       ),
     );
-  }
-}
-
-class _IndexTitle extends StatelessWidget {
-  const _IndexTitle({
-    required this.index,
-    required this.pgName,
-    required this.city,
-    required this.pgs,
-    required this.onPgChanged,
-  });
-
-  final int index;
-  final String pgName;
-  final String city;
-  final List<Pg> pgs;
-  final ValueChanged<String> onPgChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    if (index == 0) {
-      return PopupMenuButton<String>(
-        tooltip: 'Switch PG',
-        onSelected: onPgChanged,
-        itemBuilder: (_) => [
-          for (final pg in pgs)
-            PopupMenuItem<String>(value: pg.id, child: Text(pg.name)),
-        ],
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(pgName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(
-                  city,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-            if (pgs.length > 1) ...[
-              const SizedBox(width: 4),
-              const Icon(Icons.keyboard_arrow_down, size: 18),
-            ],
-          ],
-        ),
-      );
-    }
-    return Text(switch (index) {
-      1 => 'PG',
-      2 => 'Tenants',
-      _ => 'Bills',
-    });
   }
 }

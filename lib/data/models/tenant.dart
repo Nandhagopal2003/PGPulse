@@ -8,6 +8,7 @@ class Tenant {
     required this.checkIn,
     required this.bedId,
     required this.pgId,
+    this.email,
     this.roomNumber,
     this.bedCode,
     this.checkOut,
@@ -26,6 +27,7 @@ class Tenant {
   final DateTime? checkOut;
   final String bedId;
   final String pgId;
+  final String? email;
   final String? roomNumber;
   final String? bedCode;
   final String emergencyName;
@@ -43,6 +45,7 @@ class Tenant {
     'checkOut': checkOut?.toIso8601String(),
     'bedId': bedId,
     'pgId': pgId,
+    'email': email,
     'roomNumber': roomNumber,
     'bedCode': bedCode,
     'emergencyName': emergencyName,
@@ -65,6 +68,7 @@ class Tenant {
           : DateTime.parse(json['checkOut'] as String),
       bedId: json['bedId'] as String,
       pgId: json['pgId'] as String,
+      email: json['email'] as String?,
       roomNumber: json['roomNumber'] as String?,
       bedCode: json['bedCode'] as String?,
       emergencyName: json['emergencyName'] as String,
@@ -84,6 +88,7 @@ class Tenant {
     bool clearCheckOut = false,
     String? emergencyName,
     String? emergencyPhone,
+    String? email,
     String? roomNumber,
     String? bedCode,
     bool? aadhaarUploaded,
@@ -99,6 +104,7 @@ class Tenant {
       checkOut: clearCheckOut ? null : (checkOut ?? this.checkOut),
       bedId: bedId,
       pgId: pgId,
+      email: email ?? this.email,
       roomNumber: roomNumber ?? this.roomNumber,
       bedCode: bedCode ?? this.bedCode,
       emergencyName: emergencyName ?? this.emergencyName,

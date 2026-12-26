@@ -4,6 +4,7 @@ import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
+import 'package:pgpulse/features/tenant/rent_payment_calculation.dart';
 
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -21,7 +22,10 @@ class StayQuote {
     required this.checkIn,
     required this.checkOut,
     required this.days,
+    required this.monthlyRent,
     required this.rent,
+    required this.payableDays,
+    required this.daysInMonth,
     required this.deposit,
     required this.platformFee,
     required this.total,
@@ -30,14 +34,17 @@ class StayQuote {
   final DateTime checkIn;
   final DateTime checkOut;
   final int days;
+  final int monthlyRent;
   final int rent;
+  final int payableDays;
+  final int daysInMonth;
   final int deposit;
   final int platformFee;
   final int total;
 }
 
-/// Rent for a 30-day stay is the monthly rate. A 20-day stay is prorated.
-/// Any other length is rejected.
+/// Keeps the existing 20/30-day stay choices while prorating the first
+/// calendar month's rent from the move-in date.
 StayQuote? stayQuote({
   required int monthlyRent,
   required DateTime checkIn,
@@ -49,16 +56,23 @@ StayQuote? stayQuote({
   if (days != 20 && days != 30) {
     return null;
   }
-  final rent = days == 30 ? monthlyRent : (monthlyRent * days / 30).round();
+  final firstMonth = calculateRentPayment(
+    monthlyRent: monthlyRent,
+    joiningDate: start,
+    billingMonth: start,
+  );
   const fee = AppConstants.platformFee;
   return StayQuote(
     checkIn: start,
     checkOut: end,
     days: days,
-    rent: rent,
+    monthlyRent: monthlyRent,
+    rent: firstMonth.amount,
+    payableDays: firstMonth.payableDays,
+    daysInMonth: firstMonth.daysInMonth,
     deposit: monthlyRent,
     platformFee: fee,
-    total: rent + monthlyRent + fee,
+    total: firstMonth.amount + monthlyRent + fee,
   );
 }
 

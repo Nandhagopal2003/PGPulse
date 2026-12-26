@@ -63,7 +63,7 @@ class AdminHomePage extends ConsumerWidget {
               color: AppColors.paid,
             ),
             StatCard(
-              label: 'Monthly Revenue',
+              label: 'Tenant Rent Collected',
               value: _monthlyRevenue(ref),
               icon: Icons.payments_outlined,
               color: AppColors.accent,

@@ -18,7 +18,7 @@ class ComplaintsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final complaints = complaintsForRole(
-      complaints: ref.watch(complaintsProvider),
+      complaints: ref.watch(activeComplaintsProvider),
       role: user?.role,
       ownerPgIds: ref.watch(currentOwnerPgsProvider).map((pg) => pg.id).toSet(),
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -141,6 +141,15 @@ class _ComplaintCard extends ConsumerWidget {
       return;
     }
     ref.read(complaintsProvider.notifier).respond(complaint.id, next, response);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          next == ComplaintStatus.resolved
+              ? 'Complaint resolved.'
+              : 'Complaint status updated.',
+        ),
+      ),
+    );
   }
 }
 

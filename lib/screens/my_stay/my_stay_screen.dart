@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
-import 'package:pgpulse/core/widgets/empty_state.dart';
+import 'package:pgpulse/core/widgets/primary_button.dart';
+import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/complaint_access.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/complaint.dart';
@@ -13,6 +14,7 @@ import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/tenant/rent_payment_details_page.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
 import 'package:pgpulse/screens/my_stay/active_stay_card.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -23,24 +25,25 @@ class MyStayScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
-    final stay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
+    final bookings = ref.watch(bookingsProvider);
+    final stay = findActiveStay(bookings, user?.phone);
     if (stay == null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const EmptyState(
-              icon: Icons.home_work_outlined,
-              title: 'No active stay yet',
-              message: 'Explore PGs and book a stay to see it here.',
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: () => ref.read(tenantTabProvider.notifier).select(1),
-              child: const Text('Explore PGs'),
-            ),
-          ],
+      final pendingBooking = bookings
+          .where(
+            (booking) =>
+                booking.phone == user?.phone &&
+                booking.status == BookingStatus.requested,
+          )
+          .firstOrNull;
+      return _NoStayState(
+        pendingBooking: pendingBooking,
+        completedStay: bookings.any(
+          (booking) =>
+              booking.phone == user?.phone && booking.actualMoveOutAt != null,
         ),
+        onExplore: () => ref
+            .read(tenantTabProvider.notifier)
+            .select(TenantTabIndex.discover),
       );
     }
 
@@ -60,7 +63,14 @@ class MyStayScreen extends ConsumerWidget {
         ActiveStayCard(
           stay: stay,
           area: area,
-          onPayRent: () => _showTodo(context, 'Rent payment'),
+          onPayRent: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => RentPaymentDetailsPage(
+                stay: stay,
+                tenantName: user?.name ?? stay.guestName,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         Container(
@@ -150,15 +160,6 @@ class MyStayScreen extends ConsumerWidget {
       if (pg.id == pgId) return pg.area;
     }
     return 'Chennai';
-  }
-
-  void _showTodo(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        // TODO: Connect this action to the backend workflow.
-        content: Text('$feature is not connected yet.'),
-      ),
-    );
   }
 
   Future<void> _contactWarden(
@@ -388,6 +389,197 @@ class MyStayScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _NoStayState extends StatelessWidget {
+  const _NoStayState({
+    required this.pendingBooking,
+    required this.completedStay,
+    required this.onExplore,
+  });
+
+  final Booking? pendingBooking;
+  final bool completedStay;
+  final VoidCallback onExplore;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = pendingBooking != null && !completedStay;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final minHeight = constraints.maxHeight.isFinite
+            ? (constraints.maxHeight - 48).clamp(0.0, double.infinity)
+            : 0.0;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 440, minHeight: minHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'My Stay',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Your accommodation, all in one place.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Center(
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        pending
+                            ? Icons.hourglass_top_rounded
+                            : completedStay
+                            ? Icons.check_circle_outline
+                            : Icons.home_work_outlined,
+                        color: AppColors.primary,
+                        size: 48,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  if (pending) ...[
+                    Text(
+                      'Booking pending confirmation',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: StatusChip(
+                        label: 'Pending',
+                        color: AppColors.notice,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${pendingBooking!.pgName} has received your request. '
+                      'It will appear here as your stay once it is confirmed.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ] else if (completedStay) ...[
+                    Text(
+                      'No Active Stay',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Your stay has been completed. Explore PGs to find your next stay.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    if (pendingBooking != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        '${pendingBooking!.pgName} has also received your new booking request.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    Text(
+                      'Your stay starts here!',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "You haven't booked a PG yet. Find a comfortable place "
+                      'that feels like home.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _StaySteps(),
+                  ],
+                  const SizedBox(height: 24),
+                  PrimaryButton(
+                    label: 'Explore PGs',
+                    icon: Icons.explore_outlined,
+                    onPressed: onExplore,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StaySteps extends StatelessWidget {
+  const _StaySteps();
+
+  static const _steps = [
+    'Explore verified PGs.',
+    'Choose your preferred room and bed.',
+    'Book your stay with ease.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final (index, step) in _steps.indexed) ...[
+          if (index > 0) const SizedBox(height: 14),
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  step,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/owner/add_walkin_page.dart';
 import 'package:pgpulse/features/owner/bed_sheet.dart';
 
 class BedsPage extends ConsumerStatefulWidget {
@@ -729,7 +730,7 @@ class _BedTile extends ConsumerWidget {
       child: InkWell(
         key: ValueKey('bed-${bed.id}'),
         borderRadius: BorderRadius.circular(12),
-        onTap: () => showBedSheet(context, bed.id),
+        onTap: () => _openBed(context),
         child: Container(
           height: 64,
           decoration: vacant
@@ -760,5 +761,22 @@ class _BedTile extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openBed(BuildContext context) async {
+    if (bed.status != BedStatus.vacant) {
+      await showBedSheet(context, bed.id);
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => AddWalkinPage(bedId: bed.id)),
+    );
+    if (added == true && context.mounted) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Walk-in tenant added successfully.')),
+      );
+    }
   }
 }

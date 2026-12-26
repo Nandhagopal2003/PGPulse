@@ -17,6 +17,9 @@ class Booking {
     this.deposit = 0,
     this.platformFee = 0,
     this.upiApp,
+    this.createdAt,
+    this.bookingAmount,
+    this.actualMoveOutAt,
   });
 
   final String id;
@@ -34,6 +37,9 @@ class Booking {
   final int deposit;
   final int platformFee;
   final String? upiApp;
+  final DateTime? createdAt;
+  final int? bookingAmount;
+  final DateTime? actualMoveOutAt;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -51,6 +57,9 @@ class Booking {
     'deposit': deposit,
     'platformFee': platformFee,
     'upiApp': upiApp,
+    'createdAt': createdAt?.toIso8601String(),
+    'bookingAmount': bookingAmount,
+    'actualMoveOutAt': actualMoveOutAt?.toIso8601String(),
   };
 
   factory Booking.fromJson(Object? value) {
@@ -73,8 +82,38 @@ class Booking {
       deposit: json['deposit'] as int,
       platformFee: json['platformFee'] as int,
       upiApp: json['upiApp'] as String?,
+      createdAt: json['createdAt'] == null
+          ? null
+          : DateTime.parse(json['createdAt'] as String),
+      bookingAmount: json['bookingAmount'] as int?,
+      actualMoveOutAt: json['actualMoveOutAt'] == null
+          ? null
+          : DateTime.parse(json['actualMoveOutAt'] as String),
     );
   }
 
   int get total => rent + deposit + platformFee;
+
+  Booking copyWith({DateTime? actualMoveOutAt}) {
+    return Booking(
+      id: id,
+      pgId: pgId,
+      pgName: pgName,
+      guestName: guestName,
+      phone: phone,
+      sharing: sharing,
+      ac: ac,
+      status: status,
+      moveIn: moveIn,
+      checkOut: checkOut,
+      bedCode: bedCode,
+      rent: rent,
+      deposit: deposit,
+      platformFee: platformFee,
+      upiApp: upiApp,
+      createdAt: createdAt,
+      bookingAmount: bookingAmount,
+      actualMoveOutAt: actualMoveOutAt ?? this.actualMoveOutAt,
+    );
+  }
 }

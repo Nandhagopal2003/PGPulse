@@ -21,7 +21,7 @@ class SupportScreen extends ConsumerWidget {
     final user = ref.watch(authProvider);
     final stay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
     final complaints = complaintsForRole(
-      complaints: ref.watch(complaintsProvider),
+      complaints: ref.watch(activeComplaintsProvider),
       role: user?.role,
       tenantId: user?.phone,
       pgId: stay?.pgId,

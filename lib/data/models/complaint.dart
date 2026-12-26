@@ -18,6 +18,7 @@ class Complaint {
     required this.createdAt,
     this.response,
     this.respondedAt,
+    this.resolvedAt,
   });
 
   final String id;
@@ -34,6 +35,7 @@ class Complaint {
   final DateTime createdAt;
   final String? response;
   final DateTime? respondedAt;
+  final DateTime? resolvedAt;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -50,10 +52,15 @@ class Complaint {
     'createdAt': createdAt.toIso8601String(),
     'response': response,
     'respondedAt': respondedAt?.toIso8601String(),
+    'resolvedAt': resolvedAt?.toIso8601String(),
   };
 
   factory Complaint.fromJson(Object? value) {
     final json = Map<String, dynamic>.from(value! as Map);
+    final status = ComplaintStatus.values.byName(json['status'] as String);
+    final respondedAt = json['respondedAt'] == null
+        ? null
+        : DateTime.parse(json['respondedAt'] as String);
     return Complaint(
       id: json['id'] as String,
       pgId: json['pgId'] as String,
@@ -68,12 +75,15 @@ class Complaint {
       ),
       title: json['title'] as String,
       detail: json['detail'] as String,
-      status: ComplaintStatus.values.byName(json['status'] as String),
+      status: status,
       createdAt: DateTime.parse(json['createdAt'] as String),
       response: json['response'] as String?,
-      respondedAt: json['respondedAt'] == null
-          ? null
-          : DateTime.parse(json['respondedAt'] as String),
+      respondedAt: respondedAt,
+      resolvedAt: json['resolvedAt'] == null
+          ? status == ComplaintStatus.resolved
+                ? respondedAt
+                : null
+          : DateTime.parse(json['resolvedAt'] as String),
     );
   }
 
@@ -89,6 +99,9 @@ class Complaint {
     String? response,
     bool clearResponse = false,
     DateTime? respondedAt,
+    bool clearRespondedAt = false,
+    DateTime? resolvedAt,
+    bool clearResolvedAt = false,
   }) {
     return Complaint(
       id: id,
@@ -104,7 +117,17 @@ class Complaint {
       status: status ?? this.status,
       createdAt: createdAt,
       response: clearResponse ? null : response ?? this.response,
-      respondedAt: respondedAt ?? this.respondedAt,
+      respondedAt: clearRespondedAt ? null : respondedAt ?? this.respondedAt,
+      resolvedAt: clearResolvedAt ? null : resolvedAt ?? this.resolvedAt,
     );
+  }
+
+  bool isVisibleAt(DateTime now) {
+    if (status != ComplaintStatus.resolved) {
+      return true;
+    }
+    final timestamp = resolvedAt;
+    return timestamp != null &&
+        now.isBefore(timestamp.add(const Duration(hours: 24)));
   }
 }

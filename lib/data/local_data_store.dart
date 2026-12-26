@@ -22,6 +22,7 @@ abstract final class LocalDataKeys {
   static const staff = 'pgpulse.data.v1.staff';
   static const bookings = 'pgpulse.data.v1.bookings';
   static const savedPgs = 'pgpulse.data.v1.saved_pgs';
+  static const recentlyViewedPgs = 'pgpulse.data.v1.recently_viewed_pgs';
   static const rentLedger = 'pgpulse.data.v1.rent_ledger';
   static const payLaterRequests = 'pgpulse.data.v1.pay_later_requests';
   static const leaveRequests = 'pgpulse.data.v1.leave_requests';
@@ -45,6 +46,7 @@ abstract final class LocalDataKeys {
     staff,
     bookings,
     savedPgs,
+    recentlyViewedPgs,
     rentLedger,
     payLaterRequests,
     leaveRequests,

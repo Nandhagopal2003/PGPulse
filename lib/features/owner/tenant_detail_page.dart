@@ -46,7 +46,7 @@ class TenantDetailPage extends ConsumerWidget {
         room?.number ?? tenant.roomNumber ?? tenant.bedId.substring(0, 3);
     final bedCode = bed?.code ?? tenant.bedCode ?? tenant.bedId.substring(3);
     final complaints = complaintsForOwnerTenant(
-      complaints: ref.watch(complaintsProvider),
+      complaints: ref.watch(activeComplaintsProvider),
       tenantId: tenant.id,
       tenantPhone: tenant.phone,
       pgId: tenant.pgId,

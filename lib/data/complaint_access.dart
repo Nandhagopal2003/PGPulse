@@ -12,11 +12,12 @@ List<Complaint> complaintsForRole({
 }) {
   return switch (role) {
     UserRole.tenant =>
-      tenantId == null || pgId == null
+      tenantId == null
           ? <Complaint>[]
           : [
               for (final complaint in complaints)
-                if (complaint.tenantId == tenantId && complaint.pgId == pgId)
+                if (complaint.tenantId == tenantId &&
+                    (pgId == null || complaint.pgId == pgId))
                   complaint,
             ],
     UserRole.warden =>

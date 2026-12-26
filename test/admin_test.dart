@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/app.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
+import 'package:pgpulse/features/admin/admin_revenue_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -12,6 +13,20 @@ void main() {
 
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets('admin revenue does not report tenant rent as platform income', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: Scaffold(body: AdminRevenuePage())),
+      ),
+    );
+
+    expect(find.text('PGPulse platform revenue'), findsOneWidget);
+    expect(find.textContaining('tenant rent is excluded'), findsOneWidget);
+    expect(find.text('Revenue'), findsOneWidget);
   });
 
   testWidgets('admin PG tab lists PG management without the approval queue', (

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/tenant/explore_page.dart';
 import 'package:pgpulse/features/tenant/explore_query.dart';
 
@@ -68,6 +71,34 @@ void main() {
     expect(cleared.furnishing, isNull);
   });
 
+  test('available-only query excludes full PGs', () {
+    final available = MockData.listings.first;
+    final full = available.copyWith(bedsAvailable: 0);
+    const query = ExploreQuery(availableOnly: true);
+
+    expect(query.matches(available), isTrue);
+    expect(query.matches(full), isFalse);
+    expect(query.clearedSheet().availableOnly, isFalse);
+  });
+
+  test('only live listings are exposed for discovery', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    expect(
+      container
+          .read(pgListingsProvider)
+          .any((listing) => listing.pg.id == MockData.pendingPg.id),
+      isTrue,
+    );
+    expect(
+      container
+          .read(listingsProvider)
+          .any((pg) => pg.id == MockData.pendingPg.id),
+      isFalse,
+    );
+  });
+
   testWidgets('filter sheet applies Wi-Fi and furnishing selections', (
     tester,
   ) async {
@@ -100,4 +131,171 @@ void main() {
     expect(filters.wifiAvailable, isTrue);
     expect(filters.furnishing, FurnishingPreference.semiFurnished);
   });
+
+  testWidgets('Discover is map-only and uses approximate area markers', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExplorePage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.text('List'), findsNothing);
+    expect(find.text('Map'), findsNothing);
+    expect(find.text('Browse list'), findsNothing);
+    expect(find.textContaining('Approximate area'), findsWidgets);
+
+    final bookings = container.read(bookingsProvider);
+    final visibleListings = [
+      for (final pg in container.read(listingsProvider))
+        pg.copyWith(bedsAvailable: listedBeds(pg, bookings)),
+    ].where(const ExploreQuery(availableOnly: true).matches);
+    final ambatturCount = visibleListings
+        .where((pg) => pg.area == 'Ambattur')
+        .length;
+    expect(
+      find.text(
+        'Ambattur · $ambatturCount ${ambatturCount == 1 ? 'PG' : 'PGs'}',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.text(
+        'Ambattur · $ambatturCount ${ambatturCount == 1 ? 'PG' : 'PGs'}',
+      ),
+    );
+    await tester.pump();
+    expect(find.text('View Details'), findsOneWidget);
+  });
+
+  testWidgets('map and PG preview adapt to phone and wide layouts', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExplorePage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.textContaining('Ambattur ·').first);
+    await tester.pump();
+    expect(find.text('View Details'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saved PGs button filters markers and shows an empty state', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExplorePage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byTooltip('Saved PGs'));
+    await tester.pump();
+    expect(find.text('No PGs match'), findsOneWidget);
+    expect(
+      find.text(
+        'No saved PGs match these filters. Try adjusting your filters.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Show all PGs'));
+    await tester.pump();
+    expect(find.text('No PGs match'), findsNothing);
+  });
+
+  testWidgets('unmatched listing areas remain openable from search results', (
+    tester,
+  ) async {
+    final pg = MockData.listings.first.copyWith(
+      id: 'pg_unknown_area',
+      name: 'Northside House',
+      area: 'Northside',
+    );
+    final container = ProviderContainer(
+      overrides: [
+        listingsProvider.overrideWithValue([pg]),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExplorePage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.enterText(find.byType(TextField), 'Northside');
+    await tester.pump();
+    expect(find.text('Location unavailable'), findsOneWidget);
+
+    await tester.tap(find.text('Northside House'));
+    await tester.pump();
+    expect(find.text('View Details'), findsOneWidget);
+    expect(find.text('Location unavailable'), findsOneWidget);
+  });
+
+  testWidgets('current location surfaces a denied-permission state', (
+    tester,
+  ) async {
+    final previousPlatform = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _DeniedLocationPlatform();
+    addTearDown(() => GeolocatorPlatform.instance = previousPlatform);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExplorePage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byTooltip('Current location'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.text('Location permission is blocked. Enable it in app settings.'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _DeniedLocationPlatform extends GeolocatorPlatform {
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.deniedForever;
 }

@@ -1,5 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+abstract final class TenantTabIndex {
+  static const home = 0;
+  static const myStay = 1;
+  static const discover = 2;
+  static const support = 3;
+}
+
 final tenantTabProvider = NotifierProvider<TenantTabNotifier, int>(
   TenantTabNotifier.new,
 );

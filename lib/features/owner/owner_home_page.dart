@@ -5,10 +5,12 @@ import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/stat_card.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/owner/complaints_page.dart';
+import 'package:pgpulse/features/owner/owner_summary_page.dart';
 import 'package:pgpulse/features/owner/tenant_requests_page.dart';
 
 class OwnerHomePage extends ConsumerStatefulWidget {
@@ -24,25 +26,43 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
   @override
   Widget build(BuildContext context) {
     final pg = ref.watch(currentOwnerPgProvider);
-    final roomIds = ref
-        .watch(roomsProvider)
+    final pgs = ref.watch(currentOwnerPgsProvider);
+    final allRooms = ref.watch(roomsProvider);
+    final allBeds = ref.watch(ownerBedsProvider);
+    final allTenants = ref.watch(tenantsProvider);
+    final roomIds = allRooms
         .where((room) => room.pgId == pg.id)
         .map((room) => room.id)
         .toSet();
-    final beds = ref
-        .watch(ownerBedsProvider)
-        .where((bed) => roomIds.contains(bed.roomId))
-        .toList();
-    final tenants = ref
-        .watch(tenantsProvider)
+    final seenBedIds = <String>{};
+    final beds = [
+      for (final bed in allBeds)
+        if (roomIds.contains(bed.roomId) && seenBedIds.add(bed.id)) bed,
+    ];
+    final tenants = allTenants
         .where((tenant) => tenant.pgId == pg.id && !tenant.left)
         .toList();
     final total = beds.length;
     final occupied = beds.where((bed) => bed.status != BedStatus.vacant).length;
     final vacant = total - occupied;
-    final due = beds.where((bed) => bed.status == BedStatus.due).length;
+    final ledger = ref.watch(rentLedgerProvider);
+    final seenTenantIds = <String>{};
+    final rentRows = [
+      for (final row in rentRowsForPg(
+        pgId: pg.id,
+        ledger: ledger,
+        rooms: allRooms,
+        beds: allBeds,
+        tenants: allTenants,
+      ))
+        if (row.tenant.pgId == pg.id && seenTenantIds.add(row.tenant.id)) row,
+    ];
+    final paid = rentRows
+        .where((row) => row.status == RentCollectionStatus.paid)
+        .length;
+    final notPaid = rentRows.length - paid;
     final complaints = ref
-        .watch(complaintsProvider)
+        .watch(activeComplaintsProvider)
         .where((item) => item.pgId == pg.id)
         .toList();
     final requests = ref
@@ -53,45 +73,87 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        _OwnerPgHeader(
+          pgName: pg.name,
+          area: pg.area,
+          pgs: pgs,
+          onPgChanged: (id) =>
+              ref.read(selectedOwnerPgIdProvider.notifier).select(id),
+        ),
+        const SizedBox(height: 16),
+        Text('PG Occupancy', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: StatCard(
-                label: 'Total beds',
+                label: 'Total Beds',
                 value: '$total',
                 icon: Icons.bed_outlined,
                 color: AppColors.primary,
+                onTap: () => _openSummary(context, OwnerSummaryType.allBeds),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Expanded(
               child: StatCard(
                 label: 'Occupied',
                 value: '$occupied',
                 icon: Icons.person_outline,
                 color: AppColors.paid,
+                onTap: () =>
+                    _openSummary(context, OwnerSummaryType.occupiedBeds),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
+            const SizedBox(width: 8),
             Expanded(
               child: StatCard(
                 label: 'Vacant',
                 value: '$vacant',
                 icon: Icons.door_front_door_outlined,
                 color: AppColors.vacant,
+                onTap: () => _openSummary(context, OwnerSummaryType.vacantBeds),
               ),
             ),
-            const SizedBox(width: 12),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Monthly Rent Collection',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            Text(
+              formatMonth(ledger.month),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
             Expanded(
               child: StatCard(
-                label: 'Due',
-                value: '$due',
-                icon: Icons.schedule,
+                label: 'Paid Tenants',
+                value: '$paid',
+                icon: Icons.check_circle_outline,
+                color: AppColors.paid,
+                onTap: () => _openSummary(context, OwnerSummaryType.paid),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: StatCard(
+                label: 'Not Paid Tenants',
+                value: '$notPaid',
+                icon: Icons.pending_actions_outlined,
                 color: AppColors.due,
+                onTap: () => _openSummary(context, OwnerSummaryType.notPaid),
               ),
             ),
           ],
@@ -137,6 +199,58 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
           )
         else
           _RequestsContent(requests: requests, complaints: complaints),
+      ],
+    );
+  }
+
+  void _openSummary(BuildContext context, OwnerSummaryType type) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => OwnerSummaryPage(type: type)),
+    );
+  }
+}
+
+class _OwnerPgHeader extends StatelessWidget {
+  const _OwnerPgHeader({
+    required this.pgName,
+    required this.area,
+    required this.pgs,
+    required this.onPgChanged,
+  });
+
+  final String pgName;
+  final String area;
+  final List<Pg> pgs;
+  final ValueChanged<String> onPgChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(pgName, style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                area,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+              ),
+            ],
+          ),
+        ),
+        if (pgs.length > 1)
+          PopupMenuButton<String>(
+            tooltip: 'Switch PG',
+            onSelected: onPgChanged,
+            itemBuilder: (_) => [
+              for (final pg in pgs)
+                PopupMenuItem<String>(value: pg.id, child: Text(pg.name)),
+            ],
+            icon: const Icon(Icons.keyboard_arrow_down),
+          ),
       ],
     );
   }

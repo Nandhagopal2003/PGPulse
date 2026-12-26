@@ -7,7 +7,9 @@ import 'package:pgpulse/data/models/enums.dart';
 Booking? findActiveStay(List<Booking> bookings, String? phone) {
   if (phone == null) return null;
   for (final booking in bookings) {
-    if (booking.phone == phone && booking.status == BookingStatus.confirmed) {
+    if (booking.phone == phone &&
+        booking.status == BookingStatus.confirmed &&
+        booking.actualMoveOutAt == null) {
       return booking;
     }
   }
@@ -20,6 +22,9 @@ Booking? findActiveStay(List<Booking> bookings, String? phone) {
     return (room: '—', bed: '—');
   }
   if (code.length == 1) {
+    return (room: '—', bed: code);
+  }
+  if (RegExp(r'^B\d+$').hasMatch(code)) {
     return (room: '—', bed: code);
   }
   final last = code.substring(code.length - 1);
@@ -53,12 +58,34 @@ class ActiveStayCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'ACTIVE STAY',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'ACTIVE STAY',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  stay.status.label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Text(
@@ -82,9 +109,8 @@ class ActiveStayCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // TODO: Replace sample rent due text with rent ledger data.
                     Text(
-                      'Rent due in 5 days',
+                      'Monthly rent',
                       style: Theme.of(
                         context,
                       ).textTheme.bodySmall?.copyWith(color: Colors.white),

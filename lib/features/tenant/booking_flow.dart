@@ -165,7 +165,8 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
       return;
     }
     final quote = _quote;
-    final id = newBookingId(DateTime.now());
+    final createdAt = DateTime.now();
+    final id = newBookingId(createdAt);
     ref
         .read(bookingsProvider.notifier)
         .request(
@@ -181,10 +182,12 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             moveIn: quote.checkIn,
             checkOut: quote.checkOut,
             bedCode: widget.opening.code,
-            rent: quote.rent,
+            rent: quote.monthlyRent,
             deposit: quote.deposit,
             platformFee: quote.platformFee,
             upiApp: _upiApp,
+            createdAt: createdAt,
+            bookingAmount: quote.total,
           ),
         );
     setState(() {
@@ -195,7 +198,7 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
   }
 
   void _goToStay() {
-    ref.read(tenantTabProvider.notifier).select(2);
+    ref.read(tenantTabProvider.notifier).select(TenantTabIndex.myStay);
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 }
@@ -260,7 +263,10 @@ class _DatesStep extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        Text('Price summary', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'First-month rent',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         _PriceCard(quote: quote),
       ],
@@ -280,14 +286,31 @@ class _PriceCard extends StatelessWidget {
       decoration: AppDecorations.card,
       child: Column(
         children: [
+          _PriceRow(label: 'Monthly rent', value: formatInr(quote.monthlyRent)),
           _PriceRow(
-            label: 'Rent · ${quote.days} days',
+            label:
+                'First-month rent · ${quote.payableDays} of '
+                '${quote.daysInMonth} days',
             value: formatInr(quote.rent),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${formatInr(quote.monthlyRent)} ÷ ${quote.daysInMonth} days '
+              '× ${quote.payableDays} occupied days (move-in date included)',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
           ),
           const SizedBox(height: 8),
           _PriceRow(label: 'Deposit', value: formatInr(quote.deposit)),
           const SizedBox(height: 8),
           _PriceRow(label: 'Platform fee', value: formatInr(quote.platformFee)),
+          const SizedBox(height: 8),
+          _PriceRow(
+            label: 'Next month onward',
+            value: formatInr(quote.monthlyRent),
+          ),
           const Divider(height: 24),
           _PriceRow(
             label: 'Total',
@@ -500,6 +523,20 @@ class _SuccessStep extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Confirmed move-in date: ${formatDate(quote.checkIn)}',
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'First-month prepaid rent: ${formatInr(quote.rent)}',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 16),
         Text(

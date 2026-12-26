@@ -45,8 +45,8 @@ class TenantShell extends ConsumerWidget {
         appBarActions: const [TenantNotificationButton(), TenantAvatarButton()],
         pages: const [
           HomeScreen(),
-          ExploreScreen(),
           MyStayScreen(),
+          ExploreScreen(),
           SupportScreen(),
         ],
         destinations: const [
@@ -56,14 +56,14 @@ class TenantShell extends ConsumerWidget {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.search),
-            selectedIcon: Icon(Icons.search),
-            label: 'Explore',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.apartment_outlined),
             selectedIcon: Icon(Icons.apartment),
             label: 'My Stay',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.search),
+            selectedIcon: Icon(Icons.search),
+            label: 'Discover',
           ),
           NavigationDestination(
             icon: Icon(Icons.support_agent_outlined),

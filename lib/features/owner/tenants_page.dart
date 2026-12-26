@@ -58,7 +58,7 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
     ];
     final rooms = {for (final room in roomsForPg) room.id: room};
     final complaints = [
-      for (final complaint in ref.watch(complaintsProvider))
+      for (final complaint in ref.watch(activeComplaintsProvider))
         if (complaint.pgId == pg.id) complaint,
     ];
     final leaveRequests = [
@@ -102,6 +102,7 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
               _StayFilter.all,
               _StayFilter.active,
               _StayFilter.notice,
+              _StayFilter.left,
             ])
               ChoiceChip(
                 label: Text(filter.label),
@@ -272,9 +273,9 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Confirm move-out?'),
+        title: const Text('Confirm actual move-out?'),
         content: Text(
-          'This marks ${request.tenantName} as moved out and makes bed ${request.bedId} vacant.',
+          'This ends ${request.tenantName}\'s Active Stay, records the move-out, and makes bed ${request.bedId} vacant. Confirm only after the tenant has actually moved out.',
         ),
         actions: [
           TextButton(
@@ -445,6 +446,13 @@ class _LeaveRequestCard extends StatelessWidget {
               request.ownerResponse!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text('Response: ${request.ownerResponse}'),
+          ],
+          if (request.status == LeaveRequestStatus.approved) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Approved. Active Stay remains open until actual move-out is confirmed.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
           if (onApprove != null || onReject != null || onComplete != null) ...[
             const SizedBox(height: 12),

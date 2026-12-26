@@ -3,15 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
-import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/tenant/discover_map_view.dart';
 import 'package:pgpulse/features/tenant/explore_query.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
-
-const exploreAreas = ['Ambattur', 'OMR', 'Thoraipakkam', 'Tambaram', 'Guindy'];
 
 class ExplorePage extends ConsumerStatefulWidget {
   const ExplorePage({super.key});
@@ -22,7 +20,8 @@ class ExplorePage extends ConsumerStatefulWidget {
 
 class _ExplorePageState extends ConsumerState<ExplorePage> {
   final _search = TextEditingController();
-  ExploreQuery _query = const ExploreQuery();
+  ExploreQuery _query = const ExploreQuery(availableOnly: true);
+  bool _savedOnly = false;
 
   @override
   void dispose() {
@@ -52,100 +51,30 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         pg.copyWith(bedsAvailable: listedBeds(pg, bookings)),
     ].where(query.matches).toList()..sort(query.sort.compare);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Text(
-          'Find a PG in Chennai',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  hintText: 'Search PG or area',
-                  prefixIcon: Icon(Icons.search),
-                ),
-                onChanged: (value) {
-                  setState(() => _query = _query.copyWith(query: value));
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: 'Filters',
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: const Color(0xFF1C1403),
-              ),
-              onPressed: _openFilters,
-              icon: Icon(
-                Icons.tune,
-                color: query.hasSheetFilters ? AppColors.primary : null,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: exploreAreas.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final area = exploreAreas[index];
-              final selected = _query.area == area;
-              return ChoiceChip(
-                label: Text(area),
-                selected: selected,
-                showCheckmark: false,
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(
-                  color: selected ? Colors.white : AppColors.text,
-                  fontWeight: FontWeight.w600,
-                ),
-                onSelected: (_) {
-                  ref
-                      .read(exploreAreaProvider.notifier)
-                      .select(selected ? null : area);
-                  setState(() {
-                    _query = _query.copyWith(area: area, clearArea: selected);
-                  });
-                },
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (listings.isEmpty)
-          const EmptyState(
-            icon: Icons.search_off,
-            title: 'No PGs match',
-            message: 'Try another area, budget, or reset the filters.',
-          )
-        else
-          for (final (index, pg) in listings.indexed) ...[
-            PgCard(
-              pg: pg,
-              showPgImage: index == 0,
-              saved: saved.contains(pg.id),
-              onSave: () => ref.read(savedPgsProvider.notifier).toggle(pg.id),
-              onOpen: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PgDetailPage(pgId: pg.id),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-          ],
-      ],
+    return DiscoverMapView(
+      listings: listings
+          .where((pg) => !_savedOnly || saved.contains(pg.id))
+          .toList(),
+      savedPgIds: saved,
+      savedOnly: _savedOnly,
+      onSavedOnlyChanged: (value) => setState(() => _savedOnly = value),
+      selectedArea: query.area,
+      onAreaSelected: (area) {
+        ref.read(exploreAreaProvider.notifier).select(area);
+        setState(
+          () => _query = _query.copyWith(area: area, clearArea: area == null),
+        );
+      },
+      searchController: _search,
+      onSearchChanged: (value) {
+        setState(() => _query = _query.copyWith(query: value));
+      },
+      filtersActive: query.hasSheetFilters,
+      onOpenFilters: _openFilters,
+      onSavePg: (pg) => ref.read(savedPgsProvider.notifier).toggle(pg.id),
+      onOpenPg: (pg) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PgDetailPage(pgId: pg.id)),
+      ),
     );
   }
 
@@ -219,6 +148,17 @@ class _FilterSheetState extends State<_FilterSheet> {
                     if (value != null) {
                       setState(() => _draft = _draft.copyWith(sort: value));
                     }
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Beds available'),
+                  subtitle: const Text('Only show PGs with vacant beds'),
+                  value: _draft.availableOnly,
+                  onChanged: (value) {
+                    setState(
+                      () => _draft = _draft.copyWith(availableOnly: value),
+                    );
                   },
                 ),
                 const SizedBox(height: 16),
@@ -504,8 +444,12 @@ class PgCard extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const _VerifiedBadge(),
-                            const Spacer(),
+                            const Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: _VerifiedBadge(),
+                              ),
+                            ),
                             IconButton(
                               tooltip: saved ? 'Saved' : 'Save',
                               onPressed: onSave,
@@ -552,11 +496,6 @@ class PgCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        pg.distanceLabel,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 4),
                       Row(
                         children: [
                           const Icon(
@@ -595,17 +534,21 @@ class _VerifiedBadge extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.verified, size: 14, color: AppColors.paid),
-          SizedBox(width: 4),
-          Text(
-            'Admin Verified',
-            style: TextStyle(
-              color: AppColors.paid,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          const Icon(Icons.verified, size: 14, color: AppColors.paid),
+          const SizedBox(width: 4),
+          const Flexible(
+            child: Text(
+              'Admin Verified',
+              style: TextStyle(
+                color: AppColors.paid,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

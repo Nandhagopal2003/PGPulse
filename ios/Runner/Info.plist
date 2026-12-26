@@ -35,6 +35,8 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose an optional profile photo stored on this device.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show your current location on the PG discovery map when you choose to use it.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
