@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -26,10 +27,28 @@ const discoverAreaCenters = <String, LatLng>{
 LatLng? discoverAreaCenter(String area) =>
     discoverAreaCenters[area.trim().toLowerCase()];
 
+bool _hasCoordinates(Pg pg) {
+  final latitude = pg.latitude;
+  final longitude = pg.longitude;
+  return latitude != null &&
+      longitude != null &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180;
+}
+
+LatLng? _locationForPg(Pg pg) {
+  if (_hasCoordinates(pg)) return LatLng(pg.latitude!, pg.longitude!);
+  if (pg.latitude != null || pg.longitude != null) return null;
+  return discoverAreaCenter(pg.area);
+}
+
 class DiscoverMapView extends StatefulWidget {
   const DiscoverMapView({
     super.key,
     required this.listings,
+    this.isActive = true,
     required this.savedPgIds,
     required this.savedOnly,
     required this.onSavedOnlyChanged,
@@ -44,6 +63,7 @@ class DiscoverMapView extends StatefulWidget {
   });
 
   final List<Pg> listings;
+  final bool isActive;
   final Set<String> savedPgIds;
   final bool savedOnly;
   final ValueChanged<bool> onSavedOnlyChanged;
@@ -60,7 +80,8 @@ class DiscoverMapView extends StatefulWidget {
   State<DiscoverMapView> createState() => _DiscoverMapViewState();
 }
 
-class _DiscoverMapViewState extends State<DiscoverMapView> {
+class _DiscoverMapViewState extends State<DiscoverMapView>
+    with WidgetsBindingObserver {
   late final PageController _cardController;
   late final FocusNode _searchFocus;
   late final StreamController<void> _tileReset;
@@ -71,6 +92,9 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
   bool _mapReady = false;
   bool _tileError = false;
   bool _locating = false;
+  bool _hasRequestedLocation = false;
+  int _mapGestureRevision = 0;
+  bool _returningFromSettings = false;
   bool _showSearchResults = false;
   bool _offerLocationSettings = false;
   String? _locationMessage;
@@ -79,10 +103,12 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cardController = PageController();
     _searchFocus = FocusNode()..addListener(_handleSearchFocus);
     _tileReset = StreamController<void>.broadcast();
     _mapController = MapController();
+    if (widget.isActive) _requestLocationAfterFirstFrame();
   }
 
   @override
@@ -96,6 +122,9 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
             : discoverAreaCenter(area) ?? _chennaiCenter,
         area == null ? 11 : 14,
       );
+    }
+    if (!oldWidget.isActive && widget.isActive && !_hasRequestedLocation) {
+      _requestLocationAfterFirstFrame();
     }
     if (oldWidget.listings.map((pg) => pg.id).join('|') !=
         widget.listings.map((pg) => pg.id).join('|')) {
@@ -113,6 +142,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
     _searchFocus
       ..removeListener(_handleSearchFocus)
       ..dispose();
+    WidgetsBinding.instance.removeObserver(this);
     _cardController.dispose();
     _mapController.dispose();
     _tileReset.close();
@@ -121,8 +151,25 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
 
   @override
   Widget build(BuildContext context) {
-    final groupedListings = _groupListingsByArea(widget.listings);
+    final coordinateListings = widget.listings
+        .where(_hasCoordinates)
+        .toList(growable: false);
+    final groupedListings = _groupListingsByArea(
+      widget.listings.where((pg) => !_hasCoordinates(pg)),
+    );
     final markers = <Marker>[
+      for (final pg in coordinateListings)
+        Marker(
+          point: LatLng(pg.latitude!, pg.longitude!),
+          width: 48,
+          height: 48,
+          child: _AreaMarker(
+            area: pg.area,
+            count: 1,
+            approximate: false,
+            onTap: () => _showPgs([pg]),
+          ),
+        ),
       for (final entry in groupedListings.entries)
         Marker(
           point: discoverAreaCenter(entry.key)!,
@@ -131,6 +178,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
           child: _AreaMarker(
             area: entry.key,
             count: entry.value.length,
+            approximate: true,
             onTap: () => _showPgs(entry.value),
           ),
         ),
@@ -148,8 +196,10 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
         _searchFocus.hasFocus &&
         widget.listings.isNotEmpty;
     final hasUnmappedListings = widget.listings.any(
-      (pg) => discoverAreaCenter(pg.area) == null,
+      (pg) => _locationForPg(pg) == null,
     );
+    final hasMappedListings =
+        coordinateListings.isNotEmpty || groupedListings.isNotEmpty;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -168,6 +218,9 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
                 minZoom: 8,
                 maxZoom: 19,
                 onMapReady: _handleMapReady,
+                onPositionChanged: (_, hasGesture) {
+                  if (hasGesture) _mapGestureRevision++;
+                },
               ),
               children: [
                 TileLayer(
@@ -312,7 +365,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
                         ),
                       ),
                     )
-                  else if (groupedListings.isEmpty &&
+                  else if (!hasMappedListings &&
                       selectedPgs.isEmpty &&
                       !_tileError &&
                       !showSearchResults)
@@ -488,9 +541,11 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
     ];
   }
 
-  Map<String, List<Pg>> _groupListingsByArea(List<Pg> listings) {
+  Map<String, List<Pg>> _groupListingsByArea(Iterable<Pg> listings) {
     final groups = <String, Map<String, Pg>>{};
     for (final pg in listings) {
+      if (_hasCoordinates(pg)) continue;
+      if (pg.latitude != null || pg.longitude != null) continue;
       if (discoverAreaCenter(pg.area) == null) continue;
       groups.putIfAbsent(pg.area.trim(), () => {})[pg.id] = pg;
     }
@@ -546,7 +601,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
   }
 
   void _openSearchResult(Pg pg) {
-    final center = discoverAreaCenter(pg.area);
+    final center = _locationForPg(pg);
     if (center != null) {
       _moveMap(center, 14);
     }
@@ -565,24 +620,20 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
   }
 
   Future<void> _centerOnCurrentLocation() async {
+    if (_locating) return;
+    _hasRequestedLocation = true;
+    final mapGestureRevision = _mapGestureRevision;
     setState(() {
       _locating = true;
       _locationMessage = null;
       _offerLocationSettings = false;
     });
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        _showLocationMessage(
-          'Location services are turned off.',
-          offerSettings: !kIsWeb,
-        );
-        return;
-      }
-
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
+
       if (permission == LocationPermission.denied) {
         _showLocationMessage('Location permission was denied.');
         return;
@@ -597,10 +648,20 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
         return;
       }
 
+      final isAndroid =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      if (!isAndroid && !await Geolocator.isLocationServiceEnabled()) {
+        _showLocationMessage(
+          'Location services are turned off.',
+          offerSettings: !kIsWeb,
+        );
+        return;
+      }
+
       final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 20),
+        locationSettings: LocationSettings(
+          accuracy: isAndroid ? LocationAccuracy.high : LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 20),
         ),
       );
       if (!mounted) return;
@@ -609,11 +670,11 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
         _currentLocation = location;
         _locationMessage = null;
       });
-      _moveMap(location, 15);
+      if (_mapGestureRevision == mapGestureRevision) _moveMap(location, 15);
     } on LocationServiceDisabledException {
       _showLocationMessage(
         'Location services are turned off.',
-        offerSettings: true,
+        offerSettings: !kIsWeb,
       );
     } on PermissionDeniedException {
       _showLocationMessage('Location permission was denied.');
@@ -634,6 +695,14 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
     }
   }
 
+  void _requestLocationAfterFirstFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.isActive && !_hasRequestedLocation) {
+        _centerOnCurrentLocation();
+      }
+    });
+  }
+
   void _showLocationMessage(String message, {bool offerSettings = false}) {
     if (!mounted) return;
     setState(() {
@@ -644,19 +713,32 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
 
   Future<void> _openLocationSettings() async {
     if (kIsWeb) return;
+    _returningFromSettings = true;
     try {
-      if (_locationMessage?.contains('app settings') == true) {
-        await Geolocator.openAppSettings();
-      } else {
-        await Geolocator.openLocationSettings();
-      }
+      final opened = _locationMessage?.contains('app settings') == true
+          ? await Geolocator.openAppSettings()
+          : await Geolocator.openLocationSettings();
+      if (!opened) _returningFromSettings = false;
     } on PlatformException {
+      _returningFromSettings = false;
       _showLocationMessage('Unable to open location settings.');
     } on MissingPluginException {
+      _returningFromSettings = false;
       _showLocationMessage(
         'Location settings are not supported on this device.',
       );
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed ||
+        !_returningFromSettings ||
+        !widget.isActive) {
+      return;
+    }
+    _returningFromSettings = false;
+    _centerOnCurrentLocation();
   }
 }
 
@@ -750,13 +832,13 @@ class _SearchResults extends StatelessWidget {
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final pg = listings[index];
-          final hasLocation = discoverAreaCenter(pg.area) != null;
+          final location = _locationForPg(pg);
           return ListTile(
             leading: const Icon(Icons.apartment_outlined),
             title: Text(pg.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
-              hasLocation
-                  ? '${pg.area} · Approximate area'
+              location != null
+                  ? '${pg.area}${_hasCoordinates(pg) ? '' : ' · Approximate'}'
                   : 'Location unavailable',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -780,19 +862,46 @@ class _AreaMarker extends StatelessWidget {
   const _AreaMarker({
     required this.area,
     required this.count,
+    required this.approximate,
     required this.onTap,
   });
 
   final String area;
   final int count;
+  final bool approximate;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final label = '$area · $count ${count == 1 ? 'PG' : 'PGs'}';
+    if (!approximate) {
+      return Semantics(
+        button: true,
+        label: '$label, PG location',
+        child: Material(
+          color: Colors.white,
+          elevation: 5,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: const SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                Icons.location_on,
+                color: AppColors.primary,
+                size: 30,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Semantics(
       button: true,
-      label: '$label, approximate area',
+      label: approximate ? '$label, approximate' : '$label, PG location',
       child: Material(
         color: Colors.white,
         elevation: 5,
@@ -826,11 +935,11 @@ class _AreaMarker extends StatelessWidget {
                           fontSize: 12,
                         ),
                       ),
-                      const Text(
-                        'Approximate area',
+                      Text(
+                        approximate ? 'Approximate' : 'PG location',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 10,
                         ),
@@ -937,7 +1046,7 @@ class _SelectedPgCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasLocation = discoverAreaCenter(pg.area) != null;
+    final location = _locationForPg(pg);
     final imageHeight = MediaQuery.sizeOf(context).width < 400 ? 200.0 : 154.0;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
@@ -1006,8 +1115,8 @@ class _SelectedPgCard extends StatelessWidget {
                     ],
                   ),
                   Text(
-                    hasLocation
-                        ? '${pg.area} · Approximate area'
+                    location != null
+                        ? '${pg.area}${_hasCoordinates(pg) ? '' : ' · Approximate'}'
                         : 'Location unavailable',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1079,14 +1188,22 @@ class _CurrentLocationMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Colors.blue.withValues(alpha: 0.16),
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.primary, width: 2),
-        boxShadow: const [
-          BoxShadow(color: Color(0x330F172A), blurRadius: 8, spreadRadius: 1),
-        ],
       ),
-      child: const Icon(Icons.my_location, color: AppColors.primary, size: 22),
+      alignment: Alignment.center,
+      child: Container(
+        width: 17,
+        height: 17,
+        decoration: BoxDecoration(
+          color: Colors.blue,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 3),
+          boxShadow: const [
+            BoxShadow(color: Color(0x440F172A), blurRadius: 5, spreadRadius: 1),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -38,6 +38,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       });
     });
     final amenityFilters = ref.watch(exploreAmenityFiltersProvider);
+    final isDiscoverActive =
+        ref.watch(tenantTabProvider) == TenantTabIndex.discover;
     final query = _query.copyWith(
       wifiAvailable: amenityFilters.wifiAvailable,
       clearWifiAvailable: amenityFilters.wifiAvailable == null,
@@ -52,6 +54,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     ].where(query.matches).toList()..sort(query.sort.compare);
 
     return DiscoverMapView(
+      isActive: isDiscoverActive,
       listings: listings
           .where((pg) => !_savedOnly || saved.contains(pg.id))
           .toList(),

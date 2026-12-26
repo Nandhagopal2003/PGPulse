@@ -9,6 +9,8 @@ class Pg {
     required this.ownerName,
     this.ownerId = '9000000001',
     this.ownerPhone,
+    this.latitude,
+    this.longitude,
     required this.floors,
     required this.totalBeds,
     required this.bedsAvailable,
@@ -30,6 +32,8 @@ class Pg {
   final String ownerName;
   final String ownerId;
   final String? ownerPhone;
+  final double? latitude;
+  final double? longitude;
   final int floors;
   final int totalBeds;
   final int bedsAvailable;
@@ -51,6 +55,8 @@ class Pg {
     'ownerName': ownerName,
     'ownerId': ownerId,
     'ownerPhone': ownerPhone,
+    'latitude': latitude,
+    'longitude': longitude,
     'floors': floors,
     'totalBeds': totalBeds,
     'bedsAvailable': bedsAvailable,
@@ -75,6 +81,8 @@ class Pg {
       ownerName: json['ownerName'] as String,
       ownerId: json['ownerId'] as String? ?? '9000000001',
       ownerPhone: json['ownerPhone'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       floors: json['floors'] as int,
       totalBeds: json['totalBeds'] as int,
       bedsAvailable: json['bedsAvailable'] as int,
@@ -100,6 +108,8 @@ class Pg {
     String? ownerName,
     String? ownerId,
     String? ownerPhone,
+    double? latitude,
+    double? longitude,
     int? floors,
     int? bedsAvailable,
     int? totalBeds,
@@ -121,6 +131,8 @@ class Pg {
       ownerName: ownerName ?? this.ownerName,
       ownerId: ownerId ?? this.ownerId,
       ownerPhone: ownerPhone ?? this.ownerPhone,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       floors: floors ?? this.floors,
       totalBeds: totalBeds ?? this.totalBeds,
       bedsAvailable: bedsAvailable ?? this.bedsAvailable,
