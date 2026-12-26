@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/tenant_shell.dart';
@@ -9,6 +10,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late GeolocatorPlatform previousLocationPlatform;
+
+  setUp(() {
+    previousLocationPlatform = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _DeniedLocationPlatform();
+  });
+
+  tearDown(() {
+    GeolocatorPlatform.instance = previousLocationPlatform;
+  });
 
   testWidgets('tenant navigation orders Home, My Stay, Discover, Support', (
     tester,
@@ -45,4 +56,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(tenantTabProvider), TenantTabIndex.discover);
   });
+}
+
+class _DeniedLocationPlatform extends GeolocatorPlatform {
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.deniedForever;
 }

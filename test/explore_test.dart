@@ -5,11 +5,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/tenant/explore_page.dart';
 import 'package:pgpulse/features/tenant/explore_query.dart';
 
 void main() {
+  late GeolocatorPlatform previousLocationPlatform;
+
+  setUp(() {
+    previousLocationPlatform = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _DeniedLocationPlatform();
+  });
+
+  tearDown(() {
+    GeolocatorPlatform.instance = previousLocationPlatform;
+  });
+
   test('explore filters by area, sharing, food and budget', () {
     final listings = MockData.listings;
     final guindy = const ExploreQuery(area: 'Guindy');
@@ -132,7 +144,7 @@ void main() {
     expect(filters.furnishing, FurnishingPreference.semiFurnished);
   });
 
-  testWidgets('Discover is map-only and uses approximate area markers', (
+  testWidgets('Discover is map-only and maps listings at PG coordinates', (
     tester,
   ) async {
     final container = ProviderContainer();
@@ -149,7 +161,14 @@ void main() {
     expect(find.text('List'), findsNothing);
     expect(find.text('Map'), findsNothing);
     expect(find.text('Browse list'), findsNothing);
-    expect(find.textContaining('Approximate area'), findsWidgets);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Ambattur · 1 PG, PG location',
+      ),
+      findsNWidgets(2),
+    );
 
     final bookings = container.read(bookingsProvider);
     final visibleListings = [
@@ -159,18 +178,19 @@ void main() {
     final ambatturCount = visibleListings
         .where((pg) => pg.area == 'Ambattur')
         .length;
-    expect(
-      find.text(
-        'Ambattur · $ambatturCount ${ambatturCount == 1 ? 'PG' : 'PGs'}',
-      ),
-      findsOneWidget,
+    expect(ambatturCount, 2);
+    final ambatturMarkers = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.label == 'Ambattur · 1 PG, PG location',
     );
+    expect(ambatturMarkers, findsNWidgets(ambatturCount));
 
-    await tester.tap(
-      find.text(
-        'Ambattur · $ambatturCount ${ambatturCount == 1 ? 'PG' : 'PGs'}',
-      ),
+    final ambatturMarkerTapTarget = find.descendant(
+      of: ambatturMarkers.first,
+      matching: find.byType(InkWell),
     );
+    await tester.tapAt(tester.getCenter(ambatturMarkerTapTarget));
     await tester.pump();
     expect(find.text('View Details'), findsOneWidget);
   });
@@ -192,7 +212,10 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.textContaining('Ambattur ·').first);
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Sri Balaji');
+    await tester.pump();
+    await tester.tap(find.text("Sri Balaji Men's PG"));
     await tester.pump();
     expect(find.text('View Details'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -235,7 +258,10 @@ void main() {
   testWidgets('unmatched listing areas remain openable from search results', (
     tester,
   ) async {
-    final pg = MockData.listings.first.copyWith(
+    final legacyJson = MockData.listings.first.toJson()
+      ..remove('latitude')
+      ..remove('longitude');
+    final pg = Pg.fromJson(legacyJson).copyWith(
       id: 'pg_unknown_area',
       name: 'Northside House',
       area: 'Northside',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/booking.dart';
@@ -16,6 +17,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late GeolocatorPlatform previousLocationPlatform;
+
+  setUp(() {
+    previousLocationPlatform = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _DeniedLocationPlatform();
+  });
+
+  tearDown(() {
+    GeolocatorPlatform.instance = previousLocationPlatform;
+  });
 
   testWidgets('no booking shows the Explore PGs guide', (tester) async {
     tester.view.physicalSize = const Size(420, 1000);
@@ -164,6 +175,12 @@ void main() {
     );
     expect(find.text('ACTIVE STAY'), findsNothing);
   });
+}
+
+class _DeniedLocationPlatform extends GeolocatorPlatform {
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.deniedForever;
 }
 
 Future<ProviderContainer> _tenantContainer({bool emptyListings = false}) async {
