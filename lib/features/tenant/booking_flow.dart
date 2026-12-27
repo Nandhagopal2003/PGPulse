@@ -26,8 +26,7 @@ class BookingFlowPage extends ConsumerStatefulWidget {
 enum _BookingStep { dates, pay, success }
 
 class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
-  late DateTime _checkIn;
-  late DateTime _checkOut;
+  late DateTime _moveInDate;
   _BookingStep _step = _BookingStep.dates;
   String _upiApp = 'GPay';
   bool _paying = false;
@@ -43,16 +42,11 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
   void initState() {
     super.initState();
     final today = dateOnly(DateTime.now());
-    _checkIn = earliestCheckIn(widget.opening, today);
-    _checkOut = checkoutFor(_checkIn, 30);
+    _moveInDate = earliestCheckIn(widget.opening, today);
   }
 
   StayQuote get _quote {
-    return stayQuote(
-      monthlyRent: widget.pg.priceFrom,
-      checkIn: _checkIn,
-      checkOut: _checkOut,
-    )!;
+    return stayQuote(monthlyRent: widget.pg.priceFrom, moveInDate: _moveInDate);
   }
 
   @override
@@ -70,8 +64,7 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             pg: widget.pg,
             opening: widget.opening,
             quote: quote,
-            onPickRange: _pickRange,
-            onDays: _setDays,
+            onPickDate: _pickMoveInDate,
           ),
           _BookingStep.pay => _PayStep(
             quote: quote,
@@ -116,42 +109,19 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
     _BookingStep.success => 'Booking confirmed',
   };
 
-  Future<void> _pickRange() async {
-    final quote = _quote;
+  Future<void> _pickMoveInDate() async {
     final first = earliestCheckIn(widget.opening, DateTime.now());
-    final picked = await showDateRangePicker(
+    final picked = await showDatePicker(
       context: context,
       firstDate: first,
       lastDate: first.add(const Duration(days: 180)),
-      initialDateRange: DateTimeRange(
-        start: quote.checkIn,
-        end: quote.checkOut,
-      ),
-      helpText: '20-day or 30-day stay',
-      saveText: 'Done',
+      initialDate: _moveInDate,
+      helpText: 'Select move-in date',
     );
     if (picked == null || !mounted) {
       return;
     }
-    final next = stayQuote(
-      monthlyRent: widget.pg.priceFrom,
-      checkIn: picked.start,
-      checkOut: picked.end,
-    );
-    if (next == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pick a 20-day or 30-day stay.')),
-      );
-      return;
-    }
-    setState(() {
-      _checkIn = next.checkIn;
-      _checkOut = next.checkOut;
-    });
-  }
-
-  void _setDays(int days) {
-    setState(() => _checkOut = checkoutFor(_checkIn, days));
+    setState(() => _moveInDate = dateOnly(picked));
   }
 
   Future<void> _pay() async {
@@ -166,7 +136,10 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
     }
     final quote = _quote;
     final createdAt = DateTime.now();
-    final id = newBookingId(createdAt);
+    final id = newBookingId(
+      createdAt,
+      existingIds: ref.read(bookingsProvider).map((booking) => booking.id),
+    );
     ref
         .read(bookingsProvider.notifier)
         .request(
@@ -179,12 +152,9 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             sharing: widget.opening.sharing,
             ac: widget.pg.ac,
             status: BookingStatus.confirmed,
-            moveIn: quote.checkIn,
-            checkOut: quote.checkOut,
+            moveIn: quote.moveInDate,
             bedCode: widget.opening.code,
             rent: quote.monthlyRent,
-            deposit: quote.deposit,
-            platformFee: quote.platformFee,
             upiApp: _upiApp,
             createdAt: createdAt,
             bookingAmount: quote.total,
@@ -208,15 +178,13 @@ class _DatesStep extends StatelessWidget {
     required this.pg,
     required this.opening,
     required this.quote,
-    required this.onPickRange,
-    required this.onDays,
+    required this.onPickDate,
   });
 
   final Pg pg;
   final BedOpening opening;
   final StayQuote quote;
-  final VoidCallback onPickRange;
-  final ValueChanged<int> onDays;
+  final VoidCallback onPickDate;
 
   @override
   Widget build(BuildContext context) {
@@ -234,33 +202,11 @@ class _DatesStep extends StatelessWidget {
         const SizedBox(height: 16),
         InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: onPickRange,
+          onTap: onPickDate,
           child: InputDecorator(
-            decoration: const InputDecoration(
-              labelText: 'Check-in and check-out',
-            ),
-            child: Text(
-              '${formatDate(quote.checkIn)} – ${formatDate(quote.checkOut)}',
-            ),
+            decoration: const InputDecoration(labelText: 'Move-in date'),
+            child: Text(formatDate(quote.moveInDate)),
           ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final days in const [20, 30])
-              ChoiceChip(
-                label: Text('$days days'),
-                selected: quote.days == days,
-                showCheckmark: false,
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(
-                  color: quote.days == days ? Colors.white : AppColors.text,
-                  fontWeight: FontWeight.w600,
-                ),
-                onSelected: (_) => onDays(days),
-              ),
-          ],
         ),
         const SizedBox(height: 20),
         Text(
@@ -287,33 +233,34 @@ class _PriceCard extends StatelessWidget {
       child: Column(
         children: [
           _PriceRow(label: 'Monthly rent', value: formatInr(quote.monthlyRent)),
+          const SizedBox(height: 8),
           _PriceRow(
-            label:
-                'First-month rent · ${quote.payableDays} of '
-                '${quote.daysInMonth} days',
-            value: formatInr(quote.rent),
+            label: 'Billing period',
+            value:
+                '${formatDate(quote.moveInDate)} – ${formatDate(quote.monthEnd)} '
+                '(${quote.occupiedDays} of ${quote.daysInMonth} days)',
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
+          _PriceRow(label: 'First-month rent', value: formatInr(quote.rent)),
+          const SizedBox(height: 2),
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              '${formatInr(quote.monthlyRent)} ÷ ${quote.daysInMonth} days '
-              '× ${quote.payableDays} occupied days (move-in date included)',
+              '${formatInr(quote.monthlyRent)} ÷ ${quote.daysInMonth} × '
+              '${quote.occupiedDays} days (move-in date included)',
               style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
           const SizedBox(height: 8),
-          _PriceRow(label: 'Deposit', value: formatInr(quote.deposit)),
-          const SizedBox(height: 8),
-          _PriceRow(label: 'Platform fee', value: formatInr(quote.platformFee)),
-          const SizedBox(height: 8),
           _PriceRow(
             label: 'Next month onward',
-            value: formatInr(quote.monthlyRent),
+            value:
+                '${formatInr(quote.monthlyRent)} from '
+                '${formatDate(quote.nextBillingDate)}',
           ),
           const Divider(height: 24),
           _PriceRow(
-            label: 'Total',
+            label: 'Total payable now',
             value: formatInr(quote.total),
             strong: true,
           ),
@@ -344,7 +291,9 @@ class _PriceRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: Text(label, style: style)),
-        Text(value, style: style),
+        Flexible(
+          child: Text(value, style: style, textAlign: TextAlign.end),
+        ),
       ],
     );
   }
@@ -518,20 +467,13 @@ class _SuccessStep extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Bed $bedCode · ${formatDate(quote.checkIn)} – ${formatDate(quote.checkOut)}',
+          'Bed $bedCode · Move-in ${formatDate(quote.moveInDate)}',
           textAlign: TextAlign.center,
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Confirmed move-in date: ${formatDate(quote.checkIn)}',
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-        ),
         const SizedBox(height: 4),
         Text(
           'First-month prepaid rent: ${formatInr(quote.rent)}',

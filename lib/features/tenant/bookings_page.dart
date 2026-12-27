@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
-import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
-import 'package:pgpulse/features/tenant/stay_math.dart';
+import 'package:pgpulse/features/tenant/booking_details_page.dart';
+import 'package:pgpulse/features/tenant/payment_receipt.dart';
+import 'package:share_plus/share_plus.dart';
 
 class BookingsPage extends ConsumerWidget {
   const BookingsPage({super.key});
@@ -17,12 +19,17 @@ class BookingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phone = ref.watch(authProvider)?.phone;
-    final today = DateTime.now();
-    final mine = [
-      for (final booking in ref.watch(bookingsProvider))
-        if (booking.phone == phone) booking,
-    ];
-    if (mine.isEmpty) {
+    final bookings =
+        [
+          for (final booking in ref.watch(bookingsProvider))
+            if (booking.phone == phone) booking,
+        ]..sort(
+          (left, right) => (right.createdAt ?? right.moveIn).compareTo(
+            left.createdAt ?? left.moveIn,
+          ),
+        );
+
+    if (bookings.isEmpty) {
       return const Center(
         child: EmptyState(
           icon: Icons.event_available_outlined,
@@ -32,35 +39,12 @@ class BookingsPage extends ConsumerWidget {
       );
     }
 
-    final groups = <BookingWhen, List<Booking>>{
-      for (final when in BookingWhen.values) when: [],
-    };
-    for (final booking in mine) {
-      groups[bookingWhen(booking, today)]!.add(booking);
-    }
-
-    return ListView(
+    return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        for (final when in BookingWhen.values)
-          if (groups[when]!.isNotEmpty) ...[
-            Text(_title(when), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            for (final booking in groups[when]!) ...[
-              _BookingCard(booking: booking),
-              const SizedBox(height: 12),
-            ],
-          ],
-      ],
+      itemCount: bookings.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) => _BookingCard(booking: bookings[index]),
     );
-  }
-
-  String _title(BookingWhen when) {
-    return switch (when) {
-      BookingWhen.upcoming => 'Upcoming',
-      BookingWhen.active => 'Active',
-      BookingWhen.past => 'Past',
-    };
   }
 }
 
@@ -71,11 +55,20 @@ class _BookingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dateFormat = DateFormat('d MMM, yyyy');
+    final moveIn = dateFormat.format(booking.moveIn);
+    final checkOut = booking.checkOut;
+    final dateRange = checkOut == null
+        ? 'From $moveIn'
+        : '$moveIn - ${dateFormat.format(checkOut)}';
+    final canDownload =
+        booking.status == BookingStatus.confirmed && bookingHasPayment(booking);
     final color = switch (booking.status) {
       BookingStatus.requested => const Color(0xFFB45309),
       BookingStatus.confirmed => AppColors.paid,
       BookingStatus.cancelled => AppColors.textMuted,
     };
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: AppDecorations.card,
@@ -94,25 +87,91 @@ class _BookingCard extends StatelessWidget {
               StatusChip(label: booking.status.label, color: color),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
           Text(
-            booking.bedCode == null
-                ? booking.sharing.cardLabel
-                : 'Bed ${booking.bedCode} · ${booking.sharing.cardLabel}',
+            dateRange,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
-          Text(
-            booking.checkOut == null
-                ? '${formatInr(booking.rent)} / month'
-                : '${formatInr(booking.rent)} rent',
-          ),
-          Text(
-            booking.checkOut == null
-                ? 'Move in ${formatDate(booking.moveIn)}'
-                : '${formatDate(booking.moveIn)} – ${formatDate(booking.checkOut!)}',
-            style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              if (canDownload) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    key: ValueKey('download-${booking.id}'),
+                    style: OutlinedButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(0, 44),
+                    ),
+                    onPressed: () => _downloadReceipt(context),
+                    child: const Text('Download'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: OutlinedButton(
+                  key: ValueKey('details-${booking.id}'),
+                  style: OutlinedButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, 44),
+                  ),
+                  onPressed: () => _viewDetails(context),
+                  child: const Text('View Details'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  void _viewDetails(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Booking Details')),
+          body: BookingDetailsPage(booking: booking),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadReceipt(BuildContext context) async {
+    try {
+      final bytes = await createPaymentReceiptPdf(booking);
+      final fileName = paymentReceiptFileName(booking);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName),
+          ],
+          fileNameOverrides: [fileName],
+          subject: 'PGPulse payment receipt',
+        ),
+      );
+    } on Exception {
+      if (!context.mounted) {
+        return;
+      }
+      _showReceiptError(context);
+    } on FlutterError {
+      if (!context.mounted) {
+        return;
+      }
+      _showReceiptError(context);
+    }
+  }
+
+  void _showReceiptError(BuildContext context) {
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not create or share the receipt.')),
     );
   }
 }

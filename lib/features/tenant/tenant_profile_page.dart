@@ -4,12 +4,9 @@ import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/data/models/enums.dart';
-import 'package:pgpulse/core/widgets/empty_state.dart';
-import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/confirm_logout.dart';
 import 'package:pgpulse/features/auth/role_switcher.dart';
-import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/features/tenant/tenant_profile_photo.dart';
 import 'package:pgpulse/features/tenant/tenant_profile_setup_page.dart';
@@ -22,11 +19,6 @@ class TenantProfilePage extends ConsumerWidget {
     final user = ref.watch(authProvider);
     final profile = ref.watch(tenantExperienceProvider).profile;
     final photo = tenantProfilePhotoImage(profile?.photoPath);
-    final savedIds = ref.watch(savedPgsProvider);
-    final saved = [
-      for (final pg in ref.watch(listingsProvider))
-        if (savedIds.contains(pg.id)) pg,
-    ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -92,41 +84,6 @@ class TenantProfilePage extends ConsumerWidget {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 20),
-        Text('Saved PGs', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        if (saved.isEmpty)
-          const EmptyState(
-            icon: Icons.favorite_border,
-            title: 'No saved PGs',
-            message: 'Save a PG from Explore and it will show here.',
-          )
-        else
-          for (final pg in saved) ...[
-            Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              child: ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-                title: Text(pg.name),
-                subtitle: Text(
-                  '${pg.area} · ${formatInr(pg.priceFrom)} / month',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PgDetailPage(pgId: pg.id),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        const SizedBox(height: 12),
         OutlinedButton(
           onPressed: () => _switchRole(context, ref),
           child: const Text('Switch role'),

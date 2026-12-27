@@ -4,7 +4,6 @@ import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
-import 'package:pgpulse/features/tenant/rent_payment_calculation.dart';
 
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -19,70 +18,55 @@ DateTime upcomingDecemberFirst(DateTime today) {
 
 class StayQuote {
   const StayQuote({
-    required this.checkIn,
-    required this.checkOut,
-    required this.days,
+    required this.moveInDate,
+    required this.monthEnd,
+    required this.nextBillingDate,
     required this.monthlyRent,
     required this.rent,
-    required this.payableDays,
+    required this.occupiedDays,
     required this.daysInMonth,
-    required this.deposit,
-    required this.platformFee,
     required this.total,
   });
 
-  final DateTime checkIn;
-  final DateTime checkOut;
-  final int days;
+  final DateTime moveInDate;
+  final DateTime monthEnd;
+  final DateTime nextBillingDate;
   final int monthlyRent;
   final int rent;
-  final int payableDays;
+  final int occupiedDays;
   final int daysInMonth;
-  final int deposit;
-  final int platformFee;
   final int total;
 }
 
-/// Keeps the existing 20/30-day stay choices while prorating the first
-/// calendar month's rent from the move-in date.
-StayQuote? stayQuote({
-  required int monthlyRent,
-  required DateTime checkIn,
-  required DateTime checkOut,
-}) {
-  final start = dateOnly(checkIn);
-  final end = dateOnly(checkOut);
-  final days = end.difference(start).inDays;
-  if (days != 20 && days != 30) {
-    return null;
-  }
-  final firstMonth = calculateRentPayment(
-    monthlyRent: monthlyRent,
-    joiningDate: start,
-    billingMonth: start,
-  );
-  const fee = AppConstants.platformFee;
+StayQuote stayQuote({required int monthlyRent, required DateTime moveInDate}) {
+  final moveIn = dateOnly(moveInDate);
+  final daysInMonth = DateTime(moveIn.year, moveIn.month + 1, 0).day;
+  final monthEnd = DateTime(moveIn.year, moveIn.month, daysInMonth);
+  final occupiedDays = daysInMonth - moveIn.day + 1;
+  final proratedRent = (monthlyRent * occupiedDays / daysInMonth).round();
   return StayQuote(
-    checkIn: start,
-    checkOut: end,
-    days: days,
+    moveInDate: moveIn,
+    monthEnd: monthEnd,
+    nextBillingDate: DateTime(moveIn.year, moveIn.month + 1, 1),
     monthlyRent: monthlyRent,
-    rent: firstMonth.amount,
-    payableDays: firstMonth.payableDays,
-    daysInMonth: firstMonth.daysInMonth,
-    deposit: monthlyRent,
-    platformFee: fee,
-    total: firstMonth.amount + monthlyRent + fee,
+    rent: proratedRent,
+    occupiedDays: occupiedDays,
+    daysInMonth: daysInMonth,
+    total: proratedRent,
   );
 }
 
-DateTime checkoutFor(DateTime checkIn, int days) {
-  return dateOnly(checkIn).add(Duration(days: days));
-}
+var _bookingIdSequence = 0;
 
-String newBookingId(DateTime now) {
-  final n = now.millisecondsSinceEpoch % 100000;
-  return 'PGP-${n.toString().padLeft(5, '0')}';
+String newBookingId(DateTime now, {Iterable<String> existingIds = const []}) {
+  final usedIds = existingIds.toSet();
+  final prefix = 'PGP-${now.microsecondsSinceEpoch}';
+  String id;
+  do {
+    final sequence = _bookingIdSequence++;
+    id = sequence == 0 ? prefix : '$prefix-$sequence';
+  } while (usedIds.contains(id));
+  return id;
 }
 
 class BedOpening {
