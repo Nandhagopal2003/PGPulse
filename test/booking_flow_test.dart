@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
-import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
@@ -14,52 +12,46 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test(
-    'first calendar month rent is prorated from the selected move-in date',
+    'first-month rent uses the move-in-inclusive calendar-month proration',
     () {
-      final checkIn = DateTime(2026, 12, 1);
-      final month = stayQuote(
+      final firstDay = stayQuote(
         monthlyRent: 6000,
-        checkIn: checkIn,
-        checkOut: DateTime(2026, 12, 31),
+        moveInDate: DateTime(2026, 12, 1),
       );
-      expect(month, isNotNull);
-      expect(month!.days, 30);
-      expect(month.monthlyRent, 6000);
-      expect(month.rent, 6000);
-      expect(month.payableDays, 31);
-      expect(month.daysInMonth, 31);
-      expect(month.deposit, 6000);
-      expect(month.platformFee, 500);
-      expect(month.total, 12500);
+      expect(firstDay.moveInDate, DateTime(2026, 12, 1));
+      expect(firstDay.monthEnd, DateTime(2026, 12, 31));
+      expect(firstDay.nextBillingDate, DateTime(2027, 1, 1));
+      expect(firstDay.occupiedDays, 31);
+      expect(firstDay.daysInMonth, 31);
+      expect(firstDay.rent, 6000);
+      expect(firstDay.total, firstDay.rent);
 
-      final shortStay = stayQuote(
-        monthlyRent: 6000,
-        checkIn: checkIn,
-        checkOut: checkoutFor(checkIn, 20),
+      final monthEnd = stayQuote(
+        monthlyRent: 5800,
+        moveInDate: DateTime(2026, 12, 27),
       );
-      expect(shortStay!.days, 20);
-      expect(shortStay.rent, 6000);
-      expect(shortStay.deposit, 6000);
-      expect(shortStay.total, 12500);
+      expect(monthEnd.occupiedDays, 5);
+      expect(monthEnd.daysInMonth, 31);
+      expect(monthEnd.rent, 935);
 
-      final partialMonth = stayQuote(
+      final leapMonth = stayQuote(
         monthlyRent: 9000,
-        checkIn: DateTime(2026, 12, 15),
-        checkOut: DateTime(2027, 1, 14),
+        moveInDate: DateTime(2028, 2, 15),
       );
-      expect(partialMonth!.payableDays, 17);
-      expect(partialMonth.daysInMonth, 31);
-      expect(partialMonth.rent, 4935);
+      expect(leapMonth.monthEnd, DateTime(2028, 2, 29));
+      expect(leapMonth.nextBillingDate, DateTime(2028, 3, 1));
+      expect(leapMonth.occupiedDays, 15);
+      expect(leapMonth.daysInMonth, 29);
+      expect(leapMonth.rent, 4655);
 
-      expect(
-        stayQuote(
-          monthlyRent: 6000,
-          checkIn: checkIn,
-          checkOut: checkoutFor(checkIn, 15),
-        ),
-        isNull,
+      final sameTime = DateTime(2026, 12, 1);
+      final firstBookingId = newBookingId(sameTime);
+      final secondBookingId = newBookingId(
+        sameTime,
+        existingIds: [firstBookingId],
       );
-      expect(newBookingId(DateTime(2026, 12, 1)), startsWith('PGP-'));
+      expect(firstBookingId, startsWith('PGP-'));
+      expect(secondBookingId, isNot(firstBookingId));
     },
   );
 
@@ -149,15 +141,16 @@ void main() {
     await tester.tap(find.text('Book Bed'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Check-in and check-out'), findsOneWidget);
-    expect(find.text('20 days'), findsOneWidget);
-    expect(find.text('30 days'), findsOneWidget);
-    expect(find.text('Platform fee'), findsOneWidget);
-    expect(find.text(formatInr(AppConstants.platformFee)), findsOneWidget);
-
-    await tester.tap(find.text('20 days'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('First-month rent ·'), findsOneWidget);
+    expect(find.text('Move-in date'), findsOneWidget);
+    expect(find.text('Billing period'), findsOneWidget);
+    expect(find.text('First-month rent'), findsNWidgets(2));
+    expect(find.text('Next month onward'), findsOneWidget);
+    expect(find.text('Total payable now'), findsOneWidget);
+    expect(find.text('20 days'), findsNothing);
+    expect(find.text('30 days'), findsNothing);
+    expect(find.text('Deposit'), findsNothing);
+    expect(find.text('Platform fee'), findsNothing);
+    expect(find.textContaining('days (move-in date included)'), findsOneWidget);
 
     await tester.tap(find.text('Continue to pay'));
     await tester.pumpAndSettle();
@@ -182,6 +175,16 @@ void main() {
     expect(
       createdBooking.rent,
       MockData.listings.singleWhere((pg) => pg.id == 'pg_guindy').priceFrom,
+    );
+    expect(createdBooking.checkOut, isNull);
+    expect(createdBooking.deposit, 0);
+    expect(createdBooking.platformFee, 0);
+    expect(
+      createdBooking.bookingAmount,
+      stayQuote(
+        monthlyRent: createdBooking.rent,
+        moveInDate: createdBooking.moveIn,
+      ).rent,
     );
   });
 }
