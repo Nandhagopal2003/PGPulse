@@ -232,50 +232,59 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('coordinate pins and missing-coordinate fallback differ', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    final platform = _FakeLocationPlatform()
-      ..permission = LocationPermission.deniedForever;
-    GeolocatorPlatform.instance = platform;
-    final searchController = TextEditingController();
-    addTearDown(searchController.dispose);
-    final legacyJson = MockData.listings.first.toJson()
-      ..remove('latitude')
-      ..remove('longitude');
-    final approximatePg = Pg.fromJson(
-      legacyJson,
-    ).copyWith(id: 'legacy_pg', name: 'Legacy PG');
-    final listings = [MockData.listings.first, approximatePg];
+  testWidgets(
+    'only coordinate PGs get one PG marker and marker tap opens card',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final platform = _FakeLocationPlatform()
+        ..permission = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = platform;
+      final searchController = TextEditingController();
+      addTearDown(searchController.dispose);
+      final legacyJson = MockData.listings.first.toJson()
+        ..remove('latitude')
+        ..remove('longitude');
+      final approximatePg = Pg.fromJson(
+        legacyJson,
+      ).copyWith(id: 'legacy_pg', name: 'Legacy PG');
+      final listings = [MockData.listings.first, approximatePg];
 
-    await tester.pumpWidget(_mapHarness(searchController, listings: listings));
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        _mapHarness(searchController, listings: listings),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
 
-    final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
-    expect(
-      layer.markers.any(
-        (marker) => marker.point == const LatLng(13.114574, 80.154780),
-      ),
-      isTrue,
-    );
-    expect(
-      layer.markers.any(
-        (marker) => marker.point == discoverAreaCenter('Ambattur'),
-      ),
-      isTrue,
-    );
-    expect(find.text('Approximate'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics &&
-            widget.properties.label == 'Ambattur · 1 PG, PG location',
-      ),
-      findsOneWidget,
-    );
-    debugDefaultTargetPlatformOverride = null;
-  });
+      final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+      expect(
+        layer.markers.any(
+          (marker) => marker.point == const LatLng(13.114574, 80.154780),
+        ),
+        isTrue,
+      );
+      expect(layer.markers, hasLength(1));
+      expect(find.text('PG'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label ==
+                  '${MockData.listings.first.name}, PG location',
+        ),
+        findsOneWidget,
+      );
+      final marker = tester
+          .widget<MarkerLayer>(find.byType(MarkerLayer))
+          .markers
+          .single;
+      expect(marker.width, 40);
+      expect(marker.height, 40);
+
+      await tester.tap(find.text('PG'));
+      await tester.pump();
+      expect(find.text('View Details'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
 }
 
 Widget _mapHarness(

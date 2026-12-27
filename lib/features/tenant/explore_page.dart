@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
@@ -22,6 +24,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   final _search = TextEditingController();
   ExploreQuery _query = const ExploreQuery(availableOnly: true);
   bool _savedOnly = false;
+  bool _initialSavedLookupScheduled = false;
+  int? _handledHomeLaunchId;
 
   @override
   void dispose() {
@@ -31,6 +35,35 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 
   @override
   Widget build(BuildContext context) {
+    final homeLaunch = ref.watch(exploreQueryLaunchProvider);
+    if (homeLaunch != null && _handledHomeLaunchId != homeLaunch.id) {
+      _handledHomeLaunchId = homeLaunch.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _query = homeLaunch.query;
+          _savedOnly = false;
+        });
+        _search.clear();
+        ref.read(exploreAreaProvider.notifier).select(homeLaunch.query.area);
+        ref
+            .read(exploreAmenityFiltersProvider.notifier)
+            .setFilters(homeLaunch.query);
+        ref.read(exploreQueryLaunchProvider.notifier).consume(homeLaunch.id);
+      });
+    }
+    ref.listen<Set<String>>(savedPgsProvider, (_, saved) {
+      _lookupSavedPgs(saved);
+    });
+    ref.listen<List<Pg>>(listingsProvider, (_, __) {
+      _lookupSavedPgs(ref.read(savedPgsProvider));
+    });
+    if (!_initialSavedLookupScheduled) {
+      _initialSavedLookupScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _lookupSavedPgs(ref.read(savedPgsProvider));
+      });
+    }
     ref.listen<String?>(exploreAreaProvider, (previous, next) {
       if (previous == next) return;
       setState(() {
@@ -79,6 +112,18 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         MaterialPageRoute<void>(builder: (_) => PgDetailPage(pgId: pg.id)),
       ),
     );
+  }
+
+  void _lookupSavedPgs(Set<String> savedPgIds) {
+    final listings = ref.read(listingsProvider);
+    final locationLookup = ref.read(pgLocationLookupProvider);
+    for (final pg in listings) {
+      if (savedPgIds.contains(pg.id) &&
+          (pg.latitude == null || pg.longitude == null) &&
+          !pg.locationLookupAttempted) {
+        unawaited(locationLookup.lookup(pg.id));
+      }
+    }
   }
 
   Future<void> _openFilters() async {

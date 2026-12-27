@@ -133,12 +133,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Recently Viewed PGs'), findsOneWidget);
+      expect(find.text('Recently Viewed PGs'), findsNothing);
       expect(find.text('Recommended for you'), findsNothing);
       expect(find.text('Saved PGs'), findsNothing);
       expect(
         find.text('PGs you open while browsing will appear here.'),
-        findsOneWidget,
+        findsNothing,
       );
 
       Navigator.of(tester.element(find.byType(HomeScreen))).push<void>(
@@ -148,6 +148,8 @@ void main() {
       expect(container.read(recentlyViewedPgsProvider), [pg.id]);
 
       Navigator.of(tester.element(find.byType(PgDetailPage))).pop();
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1600));
       await tester.pumpAndSettle();
       expect(find.text('Recently Viewed PGs'), findsOneWidget);
       expect(find.text(pg.name), findsOneWidget);

@@ -9,10 +9,12 @@ import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
+import 'package:pgpulse/data/pg_geocoder.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/owner/owner_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/fake_pg_geocoder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -367,6 +369,7 @@ Future<ProviderContainer> _ownerContainer() async {
     overrides: [
       sharedPreferencesProvider.overrideWithValue(preferences),
       localDataStoreProvider.overrideWithValue(store),
+      pgGeocoderProvider.overrideWithValue(FakePgGeocoder()),
     ],
   );
   await container

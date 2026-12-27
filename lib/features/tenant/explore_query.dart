@@ -131,6 +131,33 @@ class ExploreQuery {
   }
 }
 
+class ExploreQueryLaunch {
+  const ExploreQueryLaunch({required this.id, required this.query});
+
+  final int id;
+  final ExploreQuery query;
+}
+
+final exploreQueryLaunchProvider =
+    NotifierProvider<ExploreQueryLaunchNotifier, ExploreQueryLaunch?>(
+      ExploreQueryLaunchNotifier.new,
+    );
+
+class ExploreQueryLaunchNotifier extends Notifier<ExploreQueryLaunch?> {
+  var _nextId = 0;
+
+  @override
+  ExploreQueryLaunch? build() => null;
+
+  void launch(ExploreQuery query) {
+    state = ExploreQueryLaunch(id: ++_nextId, query: query);
+  }
+
+  void consume(int id) {
+    if (state?.id == id) state = null;
+  }
+}
+
 bool pgHasWifi(Pg pg) => pg.amenities.any((item) {
   final normalized = item.toLowerCase();
   return normalized.contains('wi-fi') || normalized.contains('wifi');

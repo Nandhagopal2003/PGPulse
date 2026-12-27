@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/data/mock_data.dart';
@@ -23,6 +24,7 @@ import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/models/warden_assignment.dart';
 import 'package:pgpulse/data/models/warden_invitation.dart';
+import 'package:pgpulse/data/pg_geocoder.dart';
 
 final ownerBedsProvider = NotifierProvider<OwnerBedsNotifier, List<Bed>>(
   OwnerBedsNotifier.new,
@@ -202,6 +204,89 @@ final ownerPgsProvider = NotifierProvider<OwnerPgsNotifier, List<Pg>>(
   OwnerPgsNotifier.new,
 );
 
+final pgLocationLookupProvider = Provider<PgLocationLookup>((ref) {
+  return PgLocationLookup(
+    geocoder: ref.watch(pgGeocoderProvider),
+    findPg: (id) =>
+        ref.read(ownerPgsProvider).where((pg) => pg.id == id).firstOrNull ??
+        ref
+            .read(pgListingsProvider)
+            .where((listing) => listing.pg.id == id)
+            .map((listing) => listing.pg)
+            .firstOrNull,
+    savePg: (pg) {
+      if (ref.read(ownerPgsProvider).any((item) => item.id == pg.id)) {
+        ref.read(ownerPgsProvider.notifier).updateLocation(pg);
+      } else {
+        ref.read(pgListingsProvider.notifier).updateLocation(pg);
+      }
+    },
+  );
+});
+
+class PgLocationLookup {
+  PgLocationLookup({
+    required PgGeocoder geocoder,
+    required Pg? Function(String id) findPg,
+    required void Function(Pg pg) savePg,
+  }) : _geocoder = geocoder,
+       _findPg = findPg,
+       _savePg = savePg;
+
+  final PgGeocoder _geocoder;
+  final Pg? Function(String id) _findPg;
+  final void Function(Pg pg) _savePg;
+  final Map<String, Future<void>> _inProgress = {};
+
+  Future<void> lookup(String id) {
+    final inProgress = _inProgress[id];
+    if (inProgress != null) return inProgress;
+    final lookup = _performLookup(id);
+    _inProgress[id] = lookup;
+    return lookup.whenComplete(() => _inProgress.remove(id));
+  }
+
+  Future<void> _performLookup(String id) async {
+    final pg = _findPg(id);
+    if (pg == null ||
+        (pg.latitude != null && pg.longitude != null) ||
+        pg.locationLookupAttempted) {
+      return;
+    }
+    _savePg(pg.copyWith(locationLookupAttempted: true));
+
+    try {
+      final location = await _geocoder.geocode(
+        address: pg.address,
+        area: pg.area,
+      );
+      if (location == null) return;
+      final current = _findPg(id);
+      if (current == null ||
+          current.address != pg.address ||
+          current.area != pg.area) {
+        return;
+      }
+      _savePg(
+        current.copyWith(
+          latitude: location.latitude,
+          longitude: location.longitude,
+          locationLookupAttempted: true,
+        ),
+      );
+    } on Exception catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'PG location lookup',
+          context: ErrorDescription('while locating PG "${pg.id}"'),
+        ),
+      );
+    }
+  }
+}
+
 class OwnerPgsNotifier extends PersistedListNotifier<Pg> {
   @override
   String get storageKey => LocalDataKeys.ownerPgs;
@@ -231,7 +316,18 @@ class OwnerPgsNotifier extends PersistedListNotifier<Pg> {
         .read(pgListingsProvider.notifier)
         .upsertOwned(pg, status: PgListingStatus.pending);
     ref.read(selectedOwnerPgIdProvider.notifier).select(pg.id);
+    unawaited(ref.read(pgLocationLookupProvider).lookup(pg.id));
     return true;
+  }
+
+  void updateLocation(Pg pg) {
+    if (!state.any((item) => item.id == pg.id)) return;
+    state = [
+      for (final item in state)
+        if (item.id == pg.id) pg else item,
+    ];
+    persist();
+    ref.read(pgListingsProvider.notifier).upsertOwned(pg);
   }
 
   bool update(Pg pg) {
@@ -682,6 +778,15 @@ class PgListingsNotifier extends PersistedListNotifier<PgListing> {
             item,
       ];
     }
+    persist();
+  }
+
+  void updateLocation(Pg pg) {
+    if (!state.any((item) => item.pg.id == pg.id)) return;
+    state = [
+      for (final listing in state)
+        if (listing.pg.id == pg.id) listing.copyWith(pg: pg) else listing,
+    ];
     persist();
   }
 

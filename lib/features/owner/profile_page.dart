@@ -410,6 +410,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ownerName: owner,
             ownerPhone: ownerPhone,
             ownerId: ownerPhone,
+            clearCoordinates: true,
             floors: 1,
             totalBeds: 0,
             bedsAvailable: 0,

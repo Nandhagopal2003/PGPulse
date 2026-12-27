@@ -3,12 +3,17 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
+import 'package:pgpulse/data/models/pg_listing.dart';
+import 'package:pgpulse/data/pg_geocoder.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/tenant/explore_page.dart';
 import 'package:pgpulse/features/tenant/explore_query.dart';
+
+import 'support/fake_pg_geocoder.dart';
 
 void main() {
   late GeolocatorPlatform previousLocationPlatform;
@@ -161,15 +166,6 @@ void main() {
     expect(find.text('List'), findsNothing);
     expect(find.text('Map'), findsNothing);
     expect(find.text('Browse list'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics &&
-            widget.properties.label == 'Ambattur · 1 PG, PG location',
-      ),
-      findsNWidgets(2),
-    );
-
     final bookings = container.read(bookingsProvider);
     final visibleListings = [
       for (final pg in container.read(listingsProvider))
@@ -179,20 +175,67 @@ void main() {
         .where((pg) => pg.area == 'Ambattur')
         .length;
     expect(ambatturCount, 2);
-    final ambatturMarkers = find.byWidgetPredicate(
+    final coordinateListingCount = visibleListings
+        .where((pg) => pg.latitude != null && pg.longitude != null)
+        .length;
+    final pgMarkers = find.byWidgetPredicate(
       (widget) =>
           widget is Semantics &&
-          widget.properties.label == 'Ambattur · 1 PG, PG location',
+          widget.properties.label?.endsWith(', PG location') == true,
     );
-    expect(ambatturMarkers, findsNWidgets(ambatturCount));
+    expect(pgMarkers, findsNWidgets(coordinateListingCount));
+    expect(find.text('PG'), findsNWidgets(coordinateListingCount));
 
-    final ambatturMarkerTapTarget = find.descendant(
-      of: ambatturMarkers.first,
+    final markerTapTarget = find.descendant(
+      of: pgMarkers.first,
       matching: find.byType(InkWell),
     );
-    await tester.tapAt(tester.getCenter(ambatturMarkerTapTarget));
+    await tester.tapAt(tester.getCenter(markerTapTarget));
     await tester.pump();
     expect(find.text('View Details'), findsOneWidget);
+  });
+
+  testWidgets('saved PGs without coordinates are geocoded and persisted', (
+    tester,
+  ) async {
+    const location = LatLng(12.9001, 80.2001);
+    final geocoder = FakePgGeocoder(result: location);
+    final container = ProviderContainer(
+      overrides: [pgGeocoderProvider.overrideWithValue(geocoder)],
+    );
+    addTearDown(container.dispose);
+    final pg = MockData.listings.first.copyWith(
+      id: 'pg_saved_legacy',
+      clearCoordinates: true,
+    );
+    container
+        .read(pgListingsProvider.notifier)
+        .upsertOwned(pg, status: PgListingStatus.live);
+    container.read(savedPgsProvider.notifier).toggle(pg.id);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExplorePage())),
+      ),
+    );
+    await tester.pump();
+
+    final savedPg = container
+        .read(pgListingsProvider)
+        .singleWhere((listing) => listing.pg.id == pg.id)
+        .pg;
+    expect(geocoder.requests, hasLength(1));
+    expect(savedPg.latitude, location.latitude);
+    expect(savedPg.longitude, location.longitude);
+    expect(savedPg.locationLookupAttempted, isTrue);
+    expect(
+      tester
+          .widget<MarkerLayer>(find.byType(MarkerLayer))
+          .markers
+          .any((marker) => marker.point == location),
+      isTrue,
+    );
   });
 
   testWidgets('map and PG preview adapt to phone and wide layouts', (

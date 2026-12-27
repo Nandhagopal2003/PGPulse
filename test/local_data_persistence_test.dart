@@ -11,10 +11,12 @@ import 'package:pgpulse/data/models/pg_listing.dart';
 import 'package:pgpulse/data/models/rent_ledger.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
+import 'package:pgpulse/data/pg_geocoder.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/warden/warden_models.dart';
 import 'package:pgpulse/features/warden/warden_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/fake_pg_geocoder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +25,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final store = LocalDataStore(preferences);
-    final overrides = [localDataStoreProvider.overrideWithValue(store)];
+    final overrides = [
+      localDataStoreProvider.overrideWithValue(store),
+      pgGeocoderProvider.overrideWithValue(FakePgGeocoder()),
+    ];
 
     final first = ProviderContainer(overrides: overrides);
     first.read(planProvider.notifier).setPlan(PgPlan.pro);

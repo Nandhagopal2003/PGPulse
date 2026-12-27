@@ -11,6 +11,7 @@ class Pg {
     this.ownerPhone,
     this.latitude,
     this.longitude,
+    this.locationLookupAttempted = false,
     required this.floors,
     required this.totalBeds,
     required this.bedsAvailable,
@@ -34,6 +35,7 @@ class Pg {
   final String? ownerPhone;
   final double? latitude;
   final double? longitude;
+  final bool locationLookupAttempted;
   final int floors;
   final int totalBeds;
   final int bedsAvailable;
@@ -57,6 +59,7 @@ class Pg {
     'ownerPhone': ownerPhone,
     'latitude': latitude,
     'longitude': longitude,
+    'locationLookupAttempted': locationLookupAttempted,
     'floors': floors,
     'totalBeds': totalBeds,
     'bedsAvailable': bedsAvailable,
@@ -83,6 +86,8 @@ class Pg {
       ownerPhone: json['ownerPhone'] as String?,
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
+      locationLookupAttempted:
+          json['locationLookupAttempted'] as bool? ?? false,
       floors: json['floors'] as int,
       totalBeds: json['totalBeds'] as int,
       bedsAvailable: json['bedsAvailable'] as int,
@@ -110,6 +115,8 @@ class Pg {
     String? ownerPhone,
     double? latitude,
     double? longitude,
+    bool clearCoordinates = false,
+    bool? locationLookupAttempted,
     int? floors,
     int? bedsAvailable,
     int? totalBeds,
@@ -123,6 +130,9 @@ class Pg {
     int? reviewCount,
     List<String>? amenities,
   }) {
+    final locationChanged =
+        (address != null && address != this.address) ||
+        (area != null && area != this.area);
     return Pg(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -131,8 +141,15 @@ class Pg {
       ownerName: ownerName ?? this.ownerName,
       ownerId: ownerId ?? this.ownerId,
       ownerPhone: ownerPhone ?? this.ownerPhone,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
+      latitude: clearCoordinates || locationChanged
+          ? null
+          : latitude ?? this.latitude,
+      longitude: clearCoordinates || locationChanged
+          ? null
+          : longitude ?? this.longitude,
+      locationLookupAttempted: locationChanged
+          ? false
+          : locationLookupAttempted ?? this.locationLookupAttempted,
       floors: floors ?? this.floors,
       totalBeds: totalBeds ?? this.totalBeds,
       bedsAvailable: bedsAvailable ?? this.bedsAvailable,

@@ -5,11 +5,15 @@ import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
+import 'package:pgpulse/data/pg_geocoder.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'support/fake_pg_geocoder.dart';
 
 void main() {
   test('Free and Pro plans enforce local building limits', () {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [pgGeocoderProvider.overrideWithValue(FakePgGeocoder())],
+    );
     addTearDown(container.dispose);
     final buildings = container.read(ownerPgsProvider.notifier);
     final secondPg = MockData.ownerPg.copyWith(

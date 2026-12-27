@@ -40,8 +40,7 @@ bool _hasCoordinates(Pg pg) {
 
 LatLng? _locationForPg(Pg pg) {
   if (_hasCoordinates(pg)) return LatLng(pg.latitude!, pg.longitude!);
-  if (pg.latitude != null || pg.longitude != null) return null;
-  return discoverAreaCenter(pg.area);
+  return null;
 }
 
 class DiscoverMapView extends StatefulWidget {
@@ -154,33 +153,13 @@ class _DiscoverMapViewState extends State<DiscoverMapView>
     final coordinateListings = widget.listings
         .where(_hasCoordinates)
         .toList(growable: false);
-    final groupedListings = _groupListingsByArea(
-      widget.listings.where((pg) => !_hasCoordinates(pg)),
-    );
     final markers = <Marker>[
       for (final pg in coordinateListings)
         Marker(
           point: LatLng(pg.latitude!, pg.longitude!),
-          width: 48,
-          height: 48,
-          child: _AreaMarker(
-            area: pg.area,
-            count: 1,
-            approximate: false,
-            onTap: () => _showPgs([pg]),
-          ),
-        ),
-      for (final entry in groupedListings.entries)
-        Marker(
-          point: discoverAreaCenter(entry.key)!,
-          width: 190,
-          height: 70,
-          child: _AreaMarker(
-            area: entry.key,
-            count: entry.value.length,
-            approximate: true,
-            onTap: () => _showPgs(entry.value),
-          ),
+          width: 40,
+          height: 40,
+          child: _PgMarker(name: pg.name, onTap: () => _showPgs([pg])),
         ),
       if (_currentLocation case final location?)
         Marker(
@@ -198,8 +177,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView>
     final hasUnmappedListings = widget.listings.any(
       (pg) => _locationForPg(pg) == null,
     );
-    final hasMappedListings =
-        coordinateListings.isNotEmpty || groupedListings.isNotEmpty;
+    final hasMappedListings = coordinateListings.isNotEmpty;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -411,7 +389,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView>
                       ),
                     ),
                   if (hasUnmappedListings &&
-                      groupedListings.isNotEmpty &&
+                      hasMappedListings &&
                       !showSearchResults)
                     Positioned(
                       left: 16,
@@ -539,20 +517,6 @@ class _DiscoverMapViewState extends State<DiscoverMapView>
       for (final id in ids)
         if (byId[id] case final pg?) pg,
     ];
-  }
-
-  Map<String, List<Pg>> _groupListingsByArea(Iterable<Pg> listings) {
-    final groups = <String, Map<String, Pg>>{};
-    for (final pg in listings) {
-      if (_hasCoordinates(pg)) continue;
-      if (pg.latitude != null || pg.longitude != null) continue;
-      if (discoverAreaCenter(pg.area) == null) continue;
-      groups.putIfAbsent(pg.area.trim(), () => {})[pg.id] = pg;
-    }
-    return {
-      for (final entry in groups.entries)
-        entry.key: entry.value.values.toList(),
-    };
   }
 
   void _handleMapReady() {
@@ -858,96 +822,37 @@ class _SearchResults extends StatelessWidget {
   }
 }
 
-class _AreaMarker extends StatelessWidget {
-  const _AreaMarker({
-    required this.area,
-    required this.count,
-    required this.approximate,
-    required this.onTap,
-  });
+class _PgMarker extends StatelessWidget {
+  const _PgMarker({required this.name, required this.onTap});
 
-  final String area;
-  final int count;
-  final bool approximate;
+  final String name;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final label = '$area · $count ${count == 1 ? 'PG' : 'PGs'}';
-    if (!approximate) {
-      return Semantics(
-        button: true,
-        label: '$label, PG location',
-        child: Material(
-          color: Colors.white,
-          elevation: 5,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: const SizedBox(
-              width: 48,
-              height: 48,
-              child: Icon(
-                Icons.location_on,
-                color: AppColors.primary,
-                size: 30,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     return Semantics(
       button: true,
-      label: approximate ? '$label, approximate' : '$label, PG location',
+      label: '$name, PG location',
       child: Material(
-        color: Colors.white,
-        elevation: 5,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.primary,
+        elevation: 4,
+        shape: const CircleBorder(
+          side: BorderSide(color: Colors.white, width: 2),
+        ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          customBorder: const CircleBorder(),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.location_on,
-                  color: AppColors.primary,
-                  size: 25,
+          child: const SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Text(
+                'PG',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.text,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        approximate ? 'Approximate' : 'PG location',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

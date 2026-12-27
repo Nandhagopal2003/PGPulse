@@ -6,11 +6,13 @@ import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/owner_application.dart';
+import 'package:pgpulse/data/pg_geocoder.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/fake_pg_geocoder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +24,7 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
         localDataStoreProvider.overrideWithValue(LocalDataStore(preferences)),
+        pgGeocoderProvider.overrideWithValue(FakePgGeocoder()),
       ],
     );
     addTearDown(container.dispose);
@@ -165,6 +168,7 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
         localDataStoreProvider.overrideWithValue(LocalDataStore(preferences)),
+        pgGeocoderProvider.overrideWithValue(FakePgGeocoder()),
       ],
     );
     addTearDown(container.dispose);
