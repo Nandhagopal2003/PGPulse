@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
+import 'package:pgpulse/data/models/booking.dart';
+import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
@@ -89,7 +91,9 @@ void main() {
     );
   });
 
-  testWidgets('detail page books a bed through mock UPI', (tester) async {
+  testWidgets('detail page sends a booking request without payment', (
+    tester,
+  ) async {
     GoogleFonts.config.allowRuntimeFetching = false;
     tester.view.physicalSize = const Size(800, 2200);
     tester.view.devicePixelRatio = 1;
@@ -152,23 +156,13 @@ void main() {
     expect(find.text('Platform fee'), findsNothing);
     expect(find.textContaining('days (move-in date included)'), findsOneWidget);
 
-    await tester.tap(find.text('Continue to pay'));
-    await tester.pumpAndSettle();
-    expect(find.text('GPay'), findsOneWidget);
-    expect(find.text('PhonePe'), findsOneWidget);
-    expect(find.text('Paytm'), findsOneWidget);
-
-    await tester.tap(find.text('PhonePe'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Pay ₹'));
-    await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 900));
+    await tester.tap(find.text('Send booking request'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('PGP-'), findsOneWidget);
     expect(find.text('Go to My Stay'), findsOneWidget);
-    expect(find.text('Bed booked'), findsOneWidget);
+    expect(find.text('Booking request sent'), findsNWidgets(2));
+    expect(find.textContaining('No payment was requested'), findsOneWidget);
     final createdBooking = container
         .read(bookingsProvider)
         .firstWhere((booking) => !existingBookingIds.contains(booking.id));
@@ -179,12 +173,95 @@ void main() {
     expect(createdBooking.checkOut, isNull);
     expect(createdBooking.deposit, 0);
     expect(createdBooking.platformFee, 0);
+    expect(createdBooking.status, BookingStatus.requested);
+    expect(createdBooking.bookingAmount, isNull);
+    expect(createdBooking.upiApp, isNull);
+  });
+
+  test('request, approve, reject and double-booking flows', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    final vacantBed = container
+        .read(ownerBedsProvider)
+        .where((bed) => bed.status == BedStatus.vacant)
+        .first;
+    final now = DateTime(2026, 12, 29);
+    Booking booking(String id, String bedId) => Booking(
+      id: id,
+      pgId: MockData.ownerPg.id,
+      pgName: MockData.ownerPg.name,
+      guestName: 'Test Tenant',
+      phone: '9999999999',
+      sharing: SharingType.two,
+      ac: false,
+      status: BookingStatus.requested,
+      moveIn: now,
+      rent: 6000,
+      bedCode: bedId,
+      createdAt: now,
+    );
+
+    final first = booking('request-1', vacantBed.id);
+    expect(container.read(bookingsProvider.notifier).request(first), isTrue);
     expect(
-      createdBooking.bookingAmount,
-      stayQuote(
-        monthlyRent: createdBooking.rent,
-        moveInDate: createdBooking.moveIn,
-      ).rent,
+      container
+          .read(bookingsProvider.notifier)
+          .request(booking('request-2', vacantBed.id)),
+      isFalse,
+    );
+    expect(container.read(bookingsProvider.notifier).approve(first.id), isTrue);
+    expect(
+      container
+          .read(bookingsProvider)
+          .singleWhere((item) => item.id == first.id)
+          .status,
+      BookingStatus.confirmed,
+    );
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == vacantBed.id)
+          .status,
+      BedStatus.paid,
+    );
+    expect(
+      container
+          .read(tenantsProvider)
+          .any(
+            (tenant) =>
+                tenant.phone == first.phone && tenant.bedId == vacantBed.id,
+          ),
+      isTrue,
+    );
+
+    final anotherVacantBed = container
+        .read(ownerBedsProvider)
+        .where((bed) => bed.status == BedStatus.vacant)
+        .first;
+    final rejected = booking('request-3', anotherVacantBed.id);
+    expect(container.read(bookingsProvider.notifier).request(rejected), isTrue);
+    expect(
+      container
+          .read(bookingsProvider.notifier)
+          .reject(rejected.id, 'Bed is unavailable'),
+      isTrue,
+    );
+    final rejectedSaved = container
+        .read(bookingsProvider)
+        .singleWhere((item) => item.id == rejected.id);
+    expect(rejectedSaved.status, BookingStatus.cancelled);
+    expect(rejectedSaved.rejectionReason, 'Bed is unavailable');
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == anotherVacantBed.id)
+          .status,
+      BedStatus.vacant,
     );
   });
 }

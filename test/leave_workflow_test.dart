@@ -54,22 +54,6 @@ void main() {
       container.read(leaveRequestsProvider.notifier).approve(request.id, ''),
       isTrue,
     );
-    expect(
-      findActiveStay(container.read(bookingsProvider), booking.phone),
-      isNotNull,
-    );
-    expect(
-      container
-          .read(ownerBedsProvider)
-          .singleWhere((bed) => bed.id == rentRow.bed.id)
-          .status,
-      isNot(BedStatus.vacant),
-    );
-
-    expect(
-      container.read(leaveRequestsProvider.notifier).complete(request.id),
-      isTrue,
-    );
 
     final completedBooking = container
         .read(bookingsProvider)

@@ -140,9 +140,7 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
               onReject: request.status == LeaveRequestStatus.pending
                   ? () => _rejectLeaveRequest(context, ref, request)
                   : null,
-              onComplete: request.status == LeaveRequestStatus.approved
-                  ? () => _completeLeaveRequest(context, ref, request)
-                  : null,
+              onComplete: null,
             ),
             const SizedBox(height: 12),
           ],
@@ -259,47 +257,6 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
             rejected
                 ? 'Leave request rejected.'
                 : 'Enter a reason and try again.',
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _completeLeaveRequest(
-    BuildContext context,
-    WidgetRef ref,
-    LeaveRequest request,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Confirm actual move-out?'),
-        content: Text(
-          'This ends ${request.tenantName}\'s Active Stay, records the move-out, and makes bed ${request.bedId} vacant. Confirm only after the tenant has actually moved out.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    final completed = ref
-        .read(leaveRequestsProvider.notifier)
-        .complete(request.id);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            completed
-                ? 'Move-out completed and bed made vacant.'
-                : 'This request is no longer ready to complete.',
           ),
         ),
       );
@@ -447,10 +404,10 @@ class _LeaveRequestCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text('Response: ${request.ownerResponse}'),
           ],
-          if (request.status == LeaveRequestStatus.approved) ...[
+          if (request.status == LeaveRequestStatus.completed) ...[
             const SizedBox(height: 8),
             Text(
-              'Approved. Active Stay remains open until actual move-out is confirmed.',
+              'Approved. Active Stay ended and the bed was made vacant.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

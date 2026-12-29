@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/booking_details_page.dart';
+import 'package:pgpulse/features/tenant/mock_upi_sheet.dart';
 import 'package:pgpulse/features/tenant/payment_receipt.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -63,6 +64,9 @@ class _BookingCard extends StatelessWidget {
         : '$moveIn - ${dateFormat.format(checkOut)}';
     final canDownload =
         booking.status == BookingStatus.confirmed && bookingHasPayment(booking);
+    final canPay =
+        booking.status == BookingStatus.confirmed &&
+        !bookingHasPayment(booking);
     final color = switch (booking.status) {
       BookingStatus.requested => const Color(0xFFB45309),
       BookingStatus.confirmed => AppColors.paid,
@@ -95,8 +99,29 @@ class _BookingCard extends StatelessWidget {
             ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
+          if (booking.status == BookingStatus.requested) ...[
+            const Text(
+              'Waiting for owner approval',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (booking.status == BookingStatus.cancelled &&
+              booking.rejectionReason?.isNotEmpty == true) ...[
+            Text('Rejected: ${booking.rejectionReason}'),
+            const SizedBox(height: 16),
+          ],
           Row(
             children: [
+              if (canPay) ...[
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _pay(context),
+                    child: const Text('Pay demo amount'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
               if (canDownload) ...[
                 Expanded(
                   child: OutlinedButton(
@@ -138,6 +163,19 @@ class _BookingCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _pay(BuildContext context) async {
+    final app = await showMockUpiSheet(
+      context,
+      amount: booking.rent,
+      title: 'Demo payment after approval',
+    );
+    if (app == null || !context.mounted) {
+      return;
+    }
+    final container = ProviderScope.containerOf(context);
+    container.read(bookingsProvider.notifier).recordPayment(booking.id, app);
   }
 
   Future<void> _downloadReceipt(BuildContext context) async {

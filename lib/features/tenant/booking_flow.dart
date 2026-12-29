@@ -23,20 +23,13 @@ class BookingFlowPage extends ConsumerStatefulWidget {
   ConsumerState<BookingFlowPage> createState() => _BookingFlowPageState();
 }
 
-enum _BookingStep { dates, pay, success }
+enum _BookingStep { dates, success }
 
 class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
   late DateTime _moveInDate;
   _BookingStep _step = _BookingStep.dates;
-  String _upiApp = 'GPay';
-  bool _paying = false;
+  bool _sending = false;
   String? _bookingId;
-
-  static const _apps = <(String, Color)>[
-    ('GPay', Color(0xFF1A73E8)),
-    ('PhonePe', Color(0xFF5F259F)),
-    ('Paytm', Color(0xFF00BAF2)),
-  ];
 
   @override
   void initState() {
@@ -53,7 +46,7 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
   Widget build(BuildContext context) {
     final quote = _quote;
     return PopScope(
-      canPop: _step != _BookingStep.success && !_paying,
+      canPop: _step != _BookingStep.success && !_sending,
       child: Scaffold(
         appBar: AppBar(
           title: Text(_title),
@@ -65,12 +58,6 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             opening: widget.opening,
             quote: quote,
             onPickDate: _pickMoveInDate,
-          ),
-          _BookingStep.pay => _PayStep(
-            quote: quote,
-            apps: _apps,
-            selected: _upiApp,
-            onSelected: (app) => setState(() => _upiApp = app),
           ),
           _BookingStep.success => _SuccessStep(
             pgName: widget.pg.name,
@@ -84,13 +71,9 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: switch (_step) {
               _BookingStep.dates => PrimaryButton(
-                label: 'Continue to pay',
-                onPressed: () => setState(() => _step = _BookingStep.pay),
-              ),
-              _BookingStep.pay => PrimaryButton(
-                label: 'Pay ${formatInr(quote.total)}',
-                busy: _paying,
-                onPressed: _pay,
+                label: 'Send booking request',
+                busy: _sending,
+                onPressed: _sendRequest,
               ),
               _BookingStep.success => PrimaryButton(
                 label: 'Go to My Stay',
@@ -105,8 +88,7 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
 
   String get _title => switch (_step) {
     _BookingStep.dates => 'Book bed',
-    _BookingStep.pay => 'Pay with UPI',
-    _BookingStep.success => 'Booking confirmed',
+    _BookingStep.success => 'Booking request sent',
   };
 
   Future<void> _pickMoveInDate() async {
@@ -124,23 +106,19 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
     setState(() => _moveInDate = dateOnly(picked));
   }
 
-  Future<void> _pay() async {
+  Future<void> _sendRequest() async {
     final user = ref.read(authProvider);
-    if (user == null || _paying) {
+    if (user == null || _sending) {
       return;
     }
-    setState(() => _paying = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (!mounted) {
-      return;
-    }
+    setState(() => _sending = true);
     final quote = _quote;
     final createdAt = DateTime.now();
     final id = newBookingId(
       createdAt,
       existingIds: ref.read(bookingsProvider).map((booking) => booking.id),
     );
-    ref
+    final sent = ref
         .read(bookingsProvider.notifier)
         .request(
           Booking(
@@ -151,17 +129,25 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             phone: user.phone,
             sharing: widget.opening.sharing,
             ac: widget.pg.ac,
-            status: BookingStatus.confirmed,
+            status: BookingStatus.requested,
             moveIn: quote.moveInDate,
             bedCode: widget.opening.code,
             rent: quote.monthlyRent,
-            upiApp: _upiApp,
             createdAt: createdAt,
-            bookingAmount: quote.total,
           ),
         );
+    if (!mounted) {
+      return;
+    }
+    if (!sent) {
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This bed is no longer available.')),
+      );
+      return;
+    }
     setState(() {
-      _paying = false;
+      _sending = false;
       _bookingId = id;
       _step = _BookingStep.success;
     });
@@ -299,112 +285,6 @@ class _PriceRow extends StatelessWidget {
   }
 }
 
-class _PayStep extends StatelessWidget {
-  const _PayStep({
-    required this.quote,
-    required this.apps,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final StayQuote quote;
-  final List<(String, Color)> apps;
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Text(
-          formatInr(quote.total),
-          style: Theme.of(
-            context,
-          ).textTheme.headlineMedium?.copyWith(color: AppColors.primary),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Mock UPI payment. No money moves.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 16),
-        for (final app in apps) ...[
-          _UpiTile(
-            name: app.$1,
-            color: app.$2,
-            selected: selected == app.$1,
-            onTap: () => onSelected(app.$1),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-}
-
-class _UpiTile extends StatelessWidget {
-  const _UpiTile({
-    required this.name,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String name;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected ? AppColors.primary : AppColors.border,
-          width: selected ? 1.6 : 1,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: color,
-                child: Text(
-                  name.characters.first,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                color: selected ? AppColors.primary : AppColors.textMuted,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SuccessStep extends StatelessWidget {
   const _SuccessStep({
     required this.pgName,
@@ -449,13 +329,13 @@ class _SuccessStep extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         Text(
-          'Bed booked',
+          'Booking request sent',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 6),
         Text(
-          'Demo booking confirmed. No payment was processed.',
+          'Waiting for owner approval. No payment was requested.',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),

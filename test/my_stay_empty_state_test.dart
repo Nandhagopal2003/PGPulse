@@ -102,7 +102,7 @@ void main() {
 
     expect(find.text('Booking pending confirmation'), findsOneWidget);
     expect(find.textContaining('Test PG'), findsOneWidget);
-    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Waiting for owner approval'), findsOneWidget);
     expect(find.text('ACTIVE STAY'), findsNothing);
     expect(find.text('Pay rent'), findsNothing);
     expect(find.text('Requests & Complaints'), findsNothing);
@@ -153,11 +153,6 @@ void main() {
           .approve(request.id, 'Approved.'),
       isTrue,
     );
-    expect(
-      container.read(leaveRequestsProvider.notifier).complete(request.id),
-      isTrue,
-    );
-
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

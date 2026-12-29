@@ -623,6 +623,7 @@ class _OwnerShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -630,28 +631,22 @@ class _OwnerShareCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFD5E9E5)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Know a PG owner in Chennai?',
-                  style: TextStyle(
-                    color: AppColors.text,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Help them go digital with PGPulse.',
-                  style: TextStyle(color: AppColors.textMuted),
-                ),
-              ],
+          Text(
+            'Know a PG owner in Chennai?',
+            style: textStyle.titleSmall?.copyWith(
+              color: AppColors.text,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(height: 4),
+          Text(
+            'Help them go digital with PGPulse.',
+            style: textStyle.bodyMedium?.copyWith(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: onShare,
             icon: const Icon(Icons.share_outlined, size: 18),

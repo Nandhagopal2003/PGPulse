@@ -35,8 +35,17 @@ class MyStayScreen extends ConsumerWidget {
                 booking.status == BookingStatus.requested,
           )
           .firstOrNull;
+      final rejectedBooking = bookings
+          .where(
+            (booking) =>
+                booking.phone == user?.phone &&
+                booking.status == BookingStatus.cancelled &&
+                booking.rejectionReason?.isNotEmpty == true,
+          )
+          .firstOrNull;
       return _NoStayState(
         pendingBooking: pendingBooking,
+        rejectedBooking: rejectedBooking,
         completedStay: bookings.any(
           (booking) =>
               booking.phone == user?.phone && booking.actualMoveOutAt != null,
@@ -396,11 +405,13 @@ class MyStayScreen extends ConsumerWidget {
 class _NoStayState extends StatelessWidget {
   const _NoStayState({
     required this.pendingBooking,
+    required this.rejectedBooking,
     required this.completedStay,
     required this.onExplore,
   });
 
   final Booking? pendingBooking;
+  final Booking? rejectedBooking;
   final bool completedStay;
   final VoidCallback onExplore;
 
@@ -465,18 +476,30 @@ class _NoStayState extends StatelessWidget {
                     const SizedBox(height: 10),
                     Center(
                       child: StatusChip(
-                        label: 'Pending',
+                        label: 'Waiting for owner approval',
                         color: AppColors.notice,
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
                       '${pendingBooking!.pgName} has received your request. '
-                      'It will appear here as your stay once it is confirmed.',
+                      'Waiting for owner approval.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textMuted,
                       ),
+                    ),
+                  ] else if (rejectedBooking != null) ...[
+                    Text(
+                      'Booking request rejected',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Reason: ${rejectedBooking!.rejectionReason}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ] else if (completedStay) ...[
                     Text(

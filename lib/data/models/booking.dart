@@ -20,6 +20,7 @@ class Booking {
     this.createdAt,
     this.bookingAmount,
     this.actualMoveOutAt,
+    this.rejectionReason,
   });
 
   final String id;
@@ -40,6 +41,7 @@ class Booking {
   final DateTime? createdAt;
   final int? bookingAmount;
   final DateTime? actualMoveOutAt;
+  final String? rejectionReason;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -60,6 +62,7 @@ class Booking {
     'createdAt': createdAt?.toIso8601String(),
     'bookingAmount': bookingAmount,
     'actualMoveOutAt': actualMoveOutAt?.toIso8601String(),
+    'rejectionReason': rejectionReason,
   };
 
   factory Booking.fromJson(Object? value) {
@@ -89,12 +92,19 @@ class Booking {
       actualMoveOutAt: json['actualMoveOutAt'] == null
           ? null
           : DateTime.parse(json['actualMoveOutAt'] as String),
+      rejectionReason: json['rejectionReason'] as String?,
     );
   }
 
   int get total => rent + deposit + platformFee;
 
-  Booking copyWith({DateTime? actualMoveOutAt}) {
+  Booking copyWith({
+    BookingStatus? status,
+    String? upiApp,
+    int? bookingAmount,
+    DateTime? actualMoveOutAt,
+    String? rejectionReason,
+  }) {
     return Booking(
       id: id,
       pgId: pgId,
@@ -103,17 +113,18 @@ class Booking {
       phone: phone,
       sharing: sharing,
       ac: ac,
-      status: status,
+      status: status ?? this.status,
       moveIn: moveIn,
       checkOut: checkOut,
       bedCode: bedCode,
       rent: rent,
       deposit: deposit,
       platformFee: platformFee,
-      upiApp: upiApp,
+      upiApp: upiApp ?? this.upiApp,
       createdAt: createdAt,
-      bookingAmount: bookingAmount,
+      bookingAmount: bookingAmount ?? this.bookingAmount,
       actualMoveOutAt: actualMoveOutAt ?? this.actualMoveOutAt,
+      rejectionReason: rejectionReason ?? this.rejectionReason,
     );
   }
 }
