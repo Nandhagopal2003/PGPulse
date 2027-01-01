@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
+import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/owner_application.dart';
@@ -29,7 +30,8 @@ class PgPulseApp extends ConsumerStatefulWidget {
   ConsumerState<PgPulseApp> createState() => _PgPulseAppState();
 }
 
-class _PgPulseAppState extends ConsumerState<PgPulseApp> {
+class _PgPulseAppState extends ConsumerState<PgPulseApp>
+    with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
@@ -40,6 +42,7 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _appLinks = AppLinks();
     _linkSubscription = _appLinks.uriLinkStream.listen(_handleIncomingLink);
     _loadInitialLink();
@@ -47,8 +50,16 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _linkSubscription?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(leaveRequestsProvider.notifier).completeDueMoveOuts();
+    }
   }
 
   @override
@@ -79,6 +90,7 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
   void _onStartupComplete(AppUser? user) {
     if (!mounted || _startupComplete) return;
     _startupComplete = true;
+    ref.read(leaveRequestsProvider.notifier).completeDueMoveOuts();
     _activeUser = user;
     _replaceRoot(user);
     final pendingLink = _pendingLink;

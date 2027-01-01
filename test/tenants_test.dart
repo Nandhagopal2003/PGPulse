@@ -120,21 +120,21 @@ void main() {
             .read(ownerBedsProvider)
             .singleWhere((bed) => bed.id == '101A')
             .status,
-        BedStatus.vacant,
+        BedStatus.notice,
       );
       expect(
         container
             .read(leaveRequestsProvider)
             .singleWhere((item) => item.id == request.id)
             .status,
-        LeaveRequestStatus.completed,
+        LeaveRequestStatus.approved,
       );
       expect(
         container
             .read(ownerBedsProvider)
             .singleWhere((bed) => bed.id == '101A')
             .status,
-        BedStatus.vacant,
+        BedStatus.notice,
       );
     },
   );

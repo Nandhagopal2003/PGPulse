@@ -15,6 +15,35 @@ class OwnerApplication {
     required this.documentPaths,
     this.passwordSalt,
     this.passwordHash,
+    this.whatsapp,
+    this.homeAddress,
+    this.emergencyContactName,
+    this.emergencyContactPhone,
+    this.ownerPhotoPath,
+    this.pgType,
+    this.fullAddress,
+    this.area,
+    this.city,
+    this.pincode,
+    this.nearbyLandmark,
+    this.floors,
+    this.yearStarted,
+    this.managerName,
+    this.managerPhone,
+    this.totalRooms,
+    this.totalBeds,
+    this.vacantBeds,
+    this.sharingRents = const {},
+    this.acType,
+    this.advanceAmount,
+    this.noticePeriodDays,
+    this.electricity,
+    this.facilities = const [],
+    this.houseRules,
+    this.gateClosingTime,
+    this.licenceStatus,
+    this.ownerIdType,
+    this.agreedToContact = false,
     required this.status,
     required this.submittedAt,
     this.reviewedAt,
@@ -35,6 +64,35 @@ class OwnerApplication {
   final List<String> documentPaths;
   final String? passwordSalt;
   final String? passwordHash;
+  final String? whatsapp;
+  final String? homeAddress;
+  final String? emergencyContactName;
+  final String? emergencyContactPhone;
+  final String? ownerPhotoPath;
+  final String? pgType;
+  final String? fullAddress;
+  final String? area;
+  final String? city;
+  final String? pincode;
+  final String? nearbyLandmark;
+  final int? floors;
+  final int? yearStarted;
+  final String? managerName;
+  final String? managerPhone;
+  final int? totalRooms;
+  final int? totalBeds;
+  final int? vacantBeds;
+  final Map<String, int> sharingRents;
+  final String? acType;
+  final int? advanceAmount;
+  final int? noticePeriodDays;
+  final String? electricity;
+  final List<String> facilities;
+  final String? houseRules;
+  final String? gateClosingTime;
+  final String? licenceStatus;
+  final String? ownerIdType;
+  final bool agreedToContact;
   final OwnerApplicationStatus status;
   final DateTime submittedAt;
   final DateTime? reviewedAt;
@@ -55,6 +113,35 @@ class OwnerApplication {
     'documentPaths': documentPaths,
     'passwordSalt': passwordSalt,
     'passwordHash': passwordHash,
+    'whatsapp': whatsapp,
+    'homeAddress': homeAddress,
+    'emergencyContactName': emergencyContactName,
+    'emergencyContactPhone': emergencyContactPhone,
+    'ownerPhotoPath': ownerPhotoPath,
+    'pgType': pgType,
+    'fullAddress': fullAddress,
+    'area': area,
+    'city': city,
+    'pincode': pincode,
+    'nearbyLandmark': nearbyLandmark,
+    'floors': floors,
+    'yearStarted': yearStarted,
+    'managerName': managerName,
+    'managerPhone': managerPhone,
+    'totalRooms': totalRooms,
+    'totalBeds': totalBeds,
+    'vacantBeds': vacantBeds,
+    'sharingRents': sharingRents,
+    'acType': acType,
+    'advanceAmount': advanceAmount,
+    'noticePeriodDays': noticePeriodDays,
+    'electricity': electricity,
+    'facilities': facilities,
+    'houseRules': houseRules,
+    'gateClosingTime': gateClosingTime,
+    'licenceStatus': licenceStatus,
+    'ownerIdType': ownerIdType,
+    'agreedToContact': agreedToContact,
     'status': status.name,
     'submittedAt': submittedAt.toIso8601String(),
     'reviewedAt': reviewedAt?.toIso8601String(),
@@ -78,6 +165,37 @@ class OwnerApplication {
       documentPaths: (json['documentPaths'] as List).cast<String>(),
       passwordSalt: json['passwordSalt'] as String?,
       passwordHash: json['passwordHash'] as String?,
+      whatsapp: json['whatsapp'] as String?,
+      homeAddress: json['homeAddress'] as String?,
+      emergencyContactName: json['emergencyContactName'] as String?,
+      emergencyContactPhone: json['emergencyContactPhone'] as String?,
+      ownerPhotoPath: json['ownerPhotoPath'] as String?,
+      pgType: json['pgType'] as String?,
+      fullAddress: json['fullAddress'] as String?,
+      area: json['area'] as String?,
+      city: json['city'] as String?,
+      pincode: json['pincode'] as String?,
+      nearbyLandmark: json['nearbyLandmark'] as String?,
+      floors: json['floors'] as int?,
+      yearStarted: json['yearStarted'] as int?,
+      managerName: json['managerName'] as String?,
+      managerPhone: json['managerPhone'] as String?,
+      totalRooms: json['totalRooms'] as int?,
+      totalBeds: json['totalBeds'] as int?,
+      vacantBeds: json['vacantBeds'] as int?,
+      sharingRents: Map<String, int>.from(
+        json['sharingRents'] as Map? ?? const {},
+      ),
+      acType: json['acType'] as String?,
+      advanceAmount: json['advanceAmount'] as int?,
+      noticePeriodDays: json['noticePeriodDays'] as int?,
+      electricity: json['electricity'] as String?,
+      facilities: (json['facilities'] as List? ?? const []).cast<String>(),
+      houseRules: json['houseRules'] as String?,
+      gateClosingTime: json['gateClosingTime'] as String?,
+      licenceStatus: json['licenceStatus'] as String?,
+      ownerIdType: json['ownerIdType'] as String?,
+      agreedToContact: json['agreedToContact'] as bool? ?? false,
       status: OwnerApplicationStatus.values.byName(json['status'] as String),
       submittedAt: DateTime.parse(json['submittedAt'] as String),
       reviewedAt: json['reviewedAt'] == null
@@ -111,6 +229,35 @@ class OwnerApplication {
       documentPaths: documentPaths,
       passwordSalt: passwordSalt,
       passwordHash: passwordHash,
+      whatsapp: whatsapp,
+      homeAddress: homeAddress,
+      emergencyContactName: emergencyContactName,
+      emergencyContactPhone: emergencyContactPhone,
+      ownerPhotoPath: ownerPhotoPath,
+      pgType: pgType,
+      fullAddress: fullAddress,
+      area: area,
+      city: city,
+      pincode: pincode,
+      nearbyLandmark: nearbyLandmark,
+      floors: floors,
+      yearStarted: yearStarted,
+      managerName: managerName,
+      managerPhone: managerPhone,
+      totalRooms: totalRooms,
+      totalBeds: totalBeds,
+      vacantBeds: vacantBeds,
+      sharingRents: sharingRents,
+      acType: acType,
+      advanceAmount: advanceAmount,
+      noticePeriodDays: noticePeriodDays,
+      electricity: electricity,
+      facilities: facilities,
+      houseRules: houseRules,
+      gateClosingTime: gateClosingTime,
+      licenceStatus: licenceStatus,
+      ownerIdType: ownerIdType,
+      agreedToContact: agreedToContact,
       status: status ?? this.status,
       submittedAt: submittedAt,
       reviewedAt: reviewedAt ?? this.reviewedAt,

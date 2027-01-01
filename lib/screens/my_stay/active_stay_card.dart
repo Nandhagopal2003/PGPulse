@@ -13,7 +13,7 @@ Booking? findActiveStay(
   for (final booking in bookings) {
     if (booking.phone == phone &&
         booking.status == BookingStatus.confirmed &&
-        idChecked &&
+        (booking.approvedAt == null || idChecked) &&
         booking.actualMoveOutAt == null) {
       return booking;
     }

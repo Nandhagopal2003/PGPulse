@@ -166,6 +166,153 @@ void main() {
     expect(find.text('Mock UPI payment. No money moves.'), findsOneWidget);
   });
 
+  testWidgets('old move-out plus new approval shows Pay', (tester) async {
+    final container = await _tenantContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    container
+        .read(bookingsProvider.notifier)
+        .request(
+          Booking(
+            id: 'old-completed',
+            pgId: 'pg_guindy',
+            pgName: 'Old PG',
+            guestName: 'New Tenant',
+            phone: '9000000099',
+            sharing: SharingType.two,
+            ac: false,
+            status: BookingStatus.confirmed,
+            moveIn: now.subtract(const Duration(days: 30)),
+            rent: 9000,
+            bedCode: 'B1',
+            actualMoveOutAt: now.subtract(const Duration(days: 1)),
+          ),
+        );
+    container
+        .read(bookingsProvider.notifier)
+        .request(
+          Booking(
+            id: 'new-approved',
+            pgId: 'pg_guindy',
+            pgName: 'New PG',
+            guestName: 'New Tenant',
+            phone: '9000000099',
+            sharing: SharingType.two,
+            ac: false,
+            status: BookingStatus.requested,
+            moveIn: now,
+            rent: 9000,
+            bedCode: 'B2',
+            createdAt: now,
+          ),
+        );
+    expect(
+      container.read(bookingsProvider.notifier).approve('new-approved'),
+      isTrue,
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: MyStayScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pay demo amount'), findsOneWidget);
+  });
+
+  testWidgets('paid booking with unchecked ID shows waiting message', (
+    tester,
+  ) async {
+    final container = await _tenantContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    container
+        .read(bookingsProvider.notifier)
+        .request(
+          Booking(
+            id: 'paid-unchecked',
+            pgId: 'pg_guindy',
+            pgName: 'Test PG',
+            guestName: 'New Tenant',
+            phone: '9000000099',
+            sharing: SharingType.two,
+            ac: false,
+            status: BookingStatus.confirmed,
+            approvedAt: now,
+            moveIn: now,
+            rent: 9000,
+            bedCode: 'B1',
+            upiApp: 'GPay',
+            bookingAmount: 9000,
+          ),
+        );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: MyStayScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Payment received'), findsOneWidget);
+    expect(find.text('Waiting for owner to check your ID.'), findsOneWidget);
+  });
+
+  testWidgets('old rejection is hidden after a new booking', (tester) async {
+    final container = await _tenantContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    container
+        .read(bookingsProvider.notifier)
+        .request(
+          Booking(
+            id: 'old-rejected',
+            pgId: 'pg_guindy',
+            pgName: 'Old PG',
+            guestName: 'New Tenant',
+            phone: '9000000099',
+            sharing: SharingType.two,
+            ac: false,
+            status: BookingStatus.cancelled,
+            moveIn: now.subtract(const Duration(days: 10)),
+            rent: 9000,
+            rejectionReason: 'Old reason',
+            createdAt: now.subtract(const Duration(days: 2)),
+          ),
+        );
+    container
+        .read(bookingsProvider.notifier)
+        .request(
+          Booking(
+            id: 'new-request',
+            pgId: 'pg_guindy',
+            pgName: 'New PG',
+            guestName: 'New Tenant',
+            phone: '9000000099',
+            sharing: SharingType.two,
+            ac: false,
+            status: BookingStatus.requested,
+            moveIn: now,
+            rent: 9000,
+            createdAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: MyStayScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Old reason'), findsNothing);
+    expect(find.text('Waiting for owner approval'), findsOneWidget);
+  });
+
   testWidgets('confirmed move-out displays the completed-stay empty state', (
     tester,
   ) async {
@@ -221,6 +368,9 @@ void main() {
           .approve(request.id, 'Approved.'),
       isTrue,
     );
+    container
+        .read(leaveRequestsProvider.notifier)
+        .completeDueMoveOuts(request.requestedMoveOut);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

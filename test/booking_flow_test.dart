@@ -90,6 +90,33 @@ void main() {
         DateTime(2026, 12, 20),
       ]),
     );
+
+    expect(
+      MockData.bookings.any(
+        (booking) => booking.id == 'bkg_arun_next' && booking.phone == '2',
+      ),
+      isFalse,
+    );
+  });
+
+  test('notice bed is available from its approved move-out date', () {
+    final pg = MockData.ownerPg;
+    final noticeBed = MockData.beds
+        .where((bed) => bed.status == BedStatus.notice)
+        .first;
+    final openings = bedOpenings(
+      pg: pg,
+      ownerBeds: [
+        for (final bed in MockData.beds)
+          if (bed.id == noticeBed.id) bed else bed,
+      ],
+      tenants: MockData.tenants,
+      rooms: MockData.rooms,
+      reservedNow: 0,
+      today: DateTime(2026, 11, 30),
+    );
+    final opening = openings.where((item) => item.code == noticeBed.id).first;
+    expect(opening.availableFrom, isNotNull);
   });
 
   testWidgets('detail page sends a booking request without payment', (

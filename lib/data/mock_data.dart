@@ -385,18 +385,6 @@ abstract final class MockData {
       rent: 6500,
     ),
     Booking(
-      id: 'bkg_arun_next',
-      pgId: 'pg_annai',
-      pgName: 'Annai Illam PG',
-      guestName: 'Arun',
-      phone: '2',
-      sharing: SharingType.two,
-      ac: true,
-      status: BookingStatus.requested,
-      moveIn: DateTime(2026, 12, 20),
-      rent: 7200,
-    ),
-    Booking(
       id: 'bkg_arun_past',
       pgId: 'pg_kumaran',
       pgName: "Sri Kumaran Men's PG",

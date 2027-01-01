@@ -38,7 +38,18 @@ Future<void> _payApprovedBooking(
     title: 'Demo payment after approval',
   );
   if (app == null || !context.mounted) return;
-  ref.read(bookingsProvider.notifier).recordPayment(booking.id, app);
+  final paid = ref
+      .read(bookingsProvider.notifier)
+      .recordPayment(booking.id, app);
+  if (!paid && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Payment could not be completed. Approval may have expired.',
+        ),
+      ),
+    );
+  }
 }
 
 class MyStayScreen extends ConsumerWidget {
@@ -46,6 +57,9 @@ class MyStayScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(bookingsProvider.notifier).expireApproved();
+    });
     final user = ref.watch(authProvider);
     final bookings = ref.watch(bookingsProvider);
     final profile = ref.watch(tenantExperienceProvider).profile;
@@ -69,17 +83,36 @@ class MyStayScreen extends ConsumerWidget {
                     booking.status == BookingStatus.approved,
               )
               .firstOrNull;
-      final rejectedBooking = bookings
+      final latestBooking = tenantBookings.toList()
+        ..sort(
+          (a, b) =>
+              (b.createdAt ?? b.moveIn).compareTo(a.createdAt ?? a.moveIn),
+        );
+      final rejectedBooking = latestBooking
           .where(
             (booking) =>
-                booking.phone == user?.phone &&
                 booking.status == BookingStatus.cancelled &&
                 booking.rejectionReason?.isNotEmpty == true,
           )
           .firstOrNull;
+      final latestRejected =
+          latestBooking.firstOrNull?.id == rejectedBooking?.id
+          ? rejectedBooking
+          : null;
+      final paidAwaitingId = profile?.idStatus != 'Checked'
+          ? tenantBookings
+                .where(
+                  (booking) =>
+                      booking.status == BookingStatus.confirmed &&
+                      booking.actualMoveOutAt == null &&
+                      (booking.upiApp?.trim().isNotEmpty ?? false),
+                )
+                .firstOrNull
+          : null;
       return _NoStayState(
         pendingBooking: pendingBooking,
-        rejectedBooking: rejectedBooking,
+        rejectedBooking: latestRejected,
+        paidAwaitingIdCheck: paidAwaitingId,
         completedStay: bookings.any(
           (booking) =>
               booking.phone == user?.phone && booking.actualMoveOutAt != null,
@@ -443,6 +476,7 @@ class _NoStayState extends StatelessWidget {
   const _NoStayState({
     required this.pendingBooking,
     required this.rejectedBooking,
+    required this.paidAwaitingIdCheck,
     required this.completedStay,
     required this.onExplore,
     required this.onPayApproved,
@@ -450,13 +484,14 @@ class _NoStayState extends StatelessWidget {
 
   final Booking? pendingBooking;
   final Booking? rejectedBooking;
+  final Booking? paidAwaitingIdCheck;
   final bool completedStay;
   final VoidCallback onExplore;
   final VoidCallback? onPayApproved;
 
   @override
   Widget build(BuildContext context) {
-    final pending = pendingBooking != null && !completedStay;
+    final pending = pendingBooking != null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final minHeight = constraints.maxHeight.isFinite
@@ -538,6 +573,18 @@ class _NoStayState extends StatelessWidget {
                         child: const Text('Pay demo amount'),
                       ),
                     ],
+                  ] else if (paidAwaitingIdCheck != null) ...[
+                    Text(
+                      'Payment received',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Waiting for owner to check your ID.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ] else if (rejectedBooking != null) ...[
                     Text(
                       'Booking request rejected',

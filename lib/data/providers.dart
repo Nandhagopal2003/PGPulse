@@ -559,14 +559,28 @@ class OwnerApplicationsNotifier
               ownerName: current.ownerName,
               ownerId: current.ownerId,
               ownerPhone: current.mobile,
-              floors: 1,
-              totalBeds: 0,
-              bedsAvailable: 0,
-              priceFrom: 0,
-              sharing: const [],
-              ac: false,
-              food: false,
-              gender: PgGender.men,
+              floors: current.floors ?? 1,
+              totalBeds: current.totalBeds ?? 0,
+              bedsAvailable: current.vacantBeds ?? 0,
+              priceFrom: current.sharingRents.values.fold(
+                current.sharingRents.isEmpty ? 0 : 2147483647,
+                (minimum, rent) => rent < minimum ? rent : minimum,
+              ),
+              sharing: [
+                for (final sharing in current.sharingRents.keys)
+                  switch (sharing) {
+                    '1' => SharingType.one,
+                    '2' => SharingType.two,
+                    '3' => SharingType.three,
+                    _ => SharingType.four,
+                  },
+              ],
+              ac: current.acType == 'AC',
+              food: current.facilities.contains('Food'),
+              gender: switch (current.pgType) {
+                'Women' => PgGender.women,
+                _ => PgGender.men,
+              },
               distanceLabel: '',
               rating: 0,
               reviewCount: 0,
@@ -1404,12 +1418,27 @@ final bookingsProvider = NotifierProvider<BookingsNotifier, List<Booking>>(
   BookingsNotifier.new,
 );
 
+const _seededDemoTenantPendingBookingId = 'bkg_arun_next';
+
 class BookingsNotifier extends PersistedListNotifier<Booking> {
   @override
   String get storageKey => LocalDataKeys.bookings;
 
   @override
   List<Booking> get defaultValues => List.of(MockData.bookings);
+
+  @override
+  List<Booking> build() {
+    final bookings = super.build();
+    final cleaned = bookings
+        .where((booking) => booking.id != _seededDemoTenantPendingBookingId)
+        .toList();
+    if (cleaned.length != bookings.length) {
+      state = cleaned;
+      persist();
+    }
+    return cleaned;
+  }
 
   @override
   Booking decodeValue(Object? value) => Booking.fromJson(value);
@@ -1443,8 +1472,7 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
     }
     final queue = _queueForBed(booking.pgId, booking.bedCode);
     if (queue.firstOrNull?.id != booking.id ||
-        _bedHasBlockingBooking(booking.pgId, booking.bedCode) ||
-        _bedIsOccupied(booking.pgId, booking.bedCode)) {
+        _bedHasBlockingBooking(booking.pgId, booking.bedCode)) {
       return false;
     }
 
@@ -1576,15 +1604,6 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
               (booking.status == BookingStatus.confirmed &&
                   booking.actualMoveOutAt == null)),
     );
-  }
-
-  bool _bedIsOccupied(String pgId, String? bedCode) {
-    if (bedCode == null) return false;
-    final bed = ref
-        .read(ownerBedsProvider)
-        .where((item) => item.id == bedCode)
-        .firstOrNull;
-    return bed != null && bed.status != BedStatus.vacant;
   }
 
   List<Booking> _queueForBed(String pgId, String? bedCode) {
@@ -1751,18 +1770,42 @@ class LeaveRequestsNotifier extends PersistedListNotifier<LeaveRequest> {
     if (request == null || request.status != LeaveRequestStatus.pending) {
       return false;
     }
-    final completedAt = DateTime.now();
+    final approvedAt = DateTime.now();
     ref
-        .read(bookingsProvider.notifier)
-        .markActualMoveOut(request.bookingId, completedAt);
-    ref.read(ownerBedsProvider.notifier).markVacant(request.bedId);
+        .read(ownerBedsProvider.notifier)
+        .setStatus(request.bedId, BedStatus.notice);
+    final tenant = ref
+        .read(tenantsProvider)
+        .where(
+          (item) =>
+              item.bedId == request.bedId &&
+              item.phone == request.tenantPhone &&
+              !item.left,
+        )
+        .firstOrNull;
+    if (tenant != null) {
+      ref
+          .read(tenantsProvider.notifier)
+          .setCheckOut(tenant.id, request.requestedMoveOut);
+    }
     _update(
       id,
-      status: LeaveRequestStatus.completed,
+      status: LeaveRequestStatus.approved,
       ownerResponse: response.trim(),
-      updatedAt: completedAt,
+      updatedAt: approvedAt,
     );
     return true;
+  }
+
+  void completeDueMoveOuts([DateTime? today]) {
+    final day = dateOnly(today ?? DateTime.now());
+    for (final request in state.where(
+      (item) =>
+          item.status == LeaveRequestStatus.approved &&
+          !dateOnly(item.requestedMoveOut).isAfter(day),
+    )) {
+      complete(request.id, day);
+    }
   }
 
   bool reject(String id, String response) {
@@ -1780,9 +1823,13 @@ class LeaveRequestsNotifier extends PersistedListNotifier<LeaveRequest> {
     return true;
   }
 
-  bool complete(String id) {
+  bool complete(String id, [DateTime? today]) {
     final request = state.where((item) => item.id == id).firstOrNull;
     if (request == null || request.status != LeaveRequestStatus.approved) {
+      return false;
+    }
+    final day = dateOnly(today ?? DateTime.now());
+    if (dateOnly(request.requestedMoveOut).isAfter(day)) {
       return false;
     }
     final completedAt = DateTime.now();

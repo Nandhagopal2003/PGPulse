@@ -195,9 +195,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OwnerEnquiryScreen), findsOneWidget);
-    expect(find.text('Apply to List Your PG'), findsOneWidget);
-    expect(find.text('Contact via WhatsApp'), findsOneWidget);
-    expect(find.text('Contact via Email'), findsOneWidget);
+    expect(find.text('Step 1 of 4'), findsOneWidget);
   });
 
   testWidgets('warden invitation activates a local Warden account', (

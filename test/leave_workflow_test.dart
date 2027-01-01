@@ -54,6 +54,20 @@ void main() {
       container.read(leaveRequestsProvider.notifier).approve(request.id, ''),
       isTrue,
     );
+    expect(
+      findActiveStay(container.read(bookingsProvider), booking.phone),
+      isNotNull,
+    );
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == rentRow.bed.id)
+          .status,
+      BedStatus.notice,
+    );
+    container
+        .read(leaveRequestsProvider.notifier)
+        .completeDueMoveOuts(request.requestedMoveOut);
 
     final completedBooking = container
         .read(bookingsProvider)
@@ -87,6 +101,66 @@ void main() {
     expect(
       container.read(leaveRequestsProvider).first.status,
       LeaveRequestStatus.completed,
+    );
+  });
+
+  test('approved leave keeps bed occupied until requested date', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final now = DateTime(2027, 1, 10);
+    final booking = container
+        .read(bookingsProvider)
+        .singleWhere((item) => item.id == 'bkg_arun_active');
+    final rentRow = container
+        .read(rentRowsProvider)
+        .singleWhere((row) => row.tenant.phone == booking.phone);
+    final request = LeaveRequest(
+      id: 'leave_notice',
+      pgId: booking.pgId,
+      bookingId: booking.id,
+      tenantName: booking.guestName,
+      tenantPhone: booking.phone,
+      bedId: rentRow.bed.id,
+      roomNumber: rentRow.room.number,
+      requestedMoveOut: DateTime(2027, 1, 20),
+      reason: 'Relocation',
+      remarks: '',
+      status: LeaveRequestStatus.pending,
+      createdAt: now,
+      updatedAt: now,
+    );
+    expect(
+      container.read(leaveRequestsProvider.notifier).submit(request),
+      isTrue,
+    );
+    expect(
+      container.read(leaveRequestsProvider.notifier).approve(request.id, ''),
+      isTrue,
+    );
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == rentRow.bed.id)
+          .status,
+      BedStatus.notice,
+    );
+    container.read(leaveRequestsProvider.notifier).completeDueMoveOuts(now);
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == rentRow.bed.id)
+          .status,
+      BedStatus.notice,
+    );
+    container
+        .read(leaveRequestsProvider.notifier)
+        .completeDueMoveOuts(DateTime(2027, 1, 20));
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == rentRow.bed.id)
+          .status,
+      BedStatus.vacant,
     );
   });
 }

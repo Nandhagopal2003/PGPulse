@@ -369,6 +369,95 @@ class _OwnerApplicationDetailsPage extends ConsumerWidget {
                   label: 'Verification',
                   value: application.verificationDetails,
                 ),
+                if (application.whatsapp != null)
+                  _DetailRow(
+                    icon: Icons.chat_outlined,
+                    label: 'WhatsApp',
+                    value: application.whatsapp!,
+                  ),
+                if (application.homeAddress != null)
+                  _DetailRow(
+                    icon: Icons.home_outlined,
+                    label: 'Owner address',
+                    value: application.homeAddress!,
+                  ),
+                if (application.emergencyContactName != null)
+                  _DetailRow(
+                    icon: Icons.emergency_outlined,
+                    label: 'Emergency contact',
+                    value:
+                        '${application.emergencyContactName} · ${application.emergencyContactPhone ?? '-'}',
+                  ),
+                if (application.pgType != null)
+                  _DetailRow(
+                    icon: Icons.apartment_outlined,
+                    label: 'PG type',
+                    value: application.pgType!,
+                  ),
+                if (application.fullAddress != null)
+                  _DetailRow(
+                    icon: Icons.location_on_outlined,
+                    label: 'PG address',
+                    value:
+                        '${application.fullAddress}, ${application.area ?? ''}, ${application.city ?? ''} ${application.pincode ?? ''}',
+                  ),
+                if (application.totalRooms != null)
+                  _DetailRow(
+                    icon: Icons.meeting_room_outlined,
+                    label: 'Rooms / beds / vacant',
+                    value:
+                        '${application.totalRooms} / ${application.totalBeds} / ${application.vacantBeds}',
+                  ),
+                if (application.sharingRents.isNotEmpty)
+                  _DetailRow(
+                    icon: Icons.currency_rupee,
+                    label: 'Sharing rents',
+                    value: application.sharingRents.entries
+                        .map((e) => '${e.key}: ₹${e.value}')
+                        .join(', '),
+                  ),
+                if (application.acType != null)
+                  _DetailRow(
+                    icon: Icons.ac_unit_outlined,
+                    label: 'AC',
+                    value: application.acType!,
+                  ),
+                if (application.advanceAmount != null)
+                  _DetailRow(
+                    icon: Icons.payments_outlined,
+                    label: 'Advance',
+                    value: '₹${application.advanceAmount}',
+                  ),
+                if (application.noticePeriodDays != null)
+                  _DetailRow(
+                    icon: Icons.calendar_month_outlined,
+                    label: 'Notice',
+                    value: '${application.noticePeriodDays} days',
+                  ),
+                if (application.electricity != null)
+                  _DetailRow(
+                    icon: Icons.bolt_outlined,
+                    label: 'Electricity',
+                    value: application.electricity!,
+                  ),
+                if (application.facilities.isNotEmpty)
+                  _DetailRow(
+                    icon: Icons.checklist_outlined,
+                    label: 'Facilities',
+                    value: application.facilities.join(', '),
+                  ),
+                if (application.licenceStatus != null)
+                  _DetailRow(
+                    icon: Icons.verified_user_outlined,
+                    label: 'Licence',
+                    value: application.licenceStatus!,
+                  ),
+                if (application.ownerIdType != null)
+                  _DetailRow(
+                    icon: Icons.badge_outlined,
+                    label: 'Owner ID type',
+                    value: application.ownerIdType!,
+                  ),
               ],
             ),
           ),
