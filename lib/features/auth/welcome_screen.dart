@@ -59,7 +59,7 @@ class WelcomeScreen extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: const Text(
-                            'PGPulse',
+                            'ColivPulse',
                             style: TextStyle(
                               color: Color(0xFF111111),
                               fontSize: 32,

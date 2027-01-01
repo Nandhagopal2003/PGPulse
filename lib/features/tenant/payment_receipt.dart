@@ -7,8 +7,7 @@ import 'package:pgpulse/data/models/booking.dart';
 
 typedef PaymentReceiptRow = ({String label, String value});
 
-const paymentReceiptDemoNote =
-    'Demo receipt. No real money was transferred.';
+const paymentReceiptDemoNote = 'Demo receipt. No real money was transferred.';
 
 bool bookingHasPayment(Booking booking) {
   return booking.createdAt != null &&
@@ -16,7 +15,7 @@ bool bookingHasPayment(Booking booking) {
 }
 
 String paymentReceiptFileName(Booking booking) {
-  return 'PGPulse_Receipt_${booking.id}.pdf';
+  return 'ColivPulse_Receipt_${booking.id}.pdf';
 }
 
 List<PaymentReceiptRow> paymentReceiptRows(Booking booking) {
@@ -65,8 +64,8 @@ Future<Uint8List> createPaymentReceiptPdf(Booking booking) async {
     await rootBundle.load('assets/fonts/Inter-SemiBold.ttf'),
   );
   final document = pw.Document(
-    title: 'PGPulse Payment Receipt',
-    author: 'PGPulse',
+    title: 'ColivPulse Payment Receipt',
+    author: 'ColivPulse',
   );
   final rows = paymentReceiptRows(booking);
   document.addPage(
@@ -76,7 +75,7 @@ Future<Uint8List> createPaymentReceiptPdf(Booking booking) async {
       margin: const pw.EdgeInsets.all(36),
       build: (context) => [
         pw.Text(
-          'PGPulse',
+          'ColivPulse',
           style: pw.TextStyle(font: bold, fontSize: 24, color: PdfColors.teal),
         ),
         pw.SizedBox(height: 4),

@@ -55,7 +55,7 @@ class _AdminRevenuePageState extends ConsumerState<AdminRevenuePage> {
         Text('Revenue', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
-          'PGPulse platform revenue',
+          'ColivPulse platform revenue',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),

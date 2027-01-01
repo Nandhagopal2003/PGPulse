@@ -64,7 +64,7 @@ class OwnerChargesRoute extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('PGPulse Charges')),
+    appBar: AppBar(title: const Text('ColivPulse Charges')),
     body: const ChargesPage(),
   );
 }
@@ -257,7 +257,7 @@ class _ChargeBreakdownCard extends StatelessWidget {
           if (summary.bookingCount == 0) ...[
             const SizedBox(height: 8),
             Text(
-              'No successful PGPulse bookings in '
+              'No successful ColivPulse bookings in '
               '${formatMonth(summary.billingMonth)}.',
               style: Theme.of(
                 context,

@@ -53,11 +53,11 @@ String? ownerChargeReminderMessage({
   }
   return switch (today.day) {
     5 =>
-      'Your PGPulse monthly charges are ready. Please complete your payment.',
-    8 => 'Reminder: Your PGPulse payment is still pending.',
-    10 => 'Final reminder: Please complete your PGPulse payment today.',
+      'Your ColivPulse monthly charges are ready. Please complete your payment.',
+    8 => 'Reminder: Your ColivPulse payment is still pending.',
+    10 => 'Final reminder: Please complete your ColivPulse payment today.',
     _ when today.day > 10 =>
-      'Your PGPulse charges are overdue. Please complete your payment.',
+      'Your ColivPulse charges are overdue. Please complete your payment.',
     _ => null,
   };
 }

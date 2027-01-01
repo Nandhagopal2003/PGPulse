@@ -109,7 +109,7 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp>
   }
 
   void _handleIncomingLink(Uri uri) {
-    if (uri.scheme != 'pgpulse' || uri.host != 'warden-register') {
+    if (uri.scheme != 'colivpulse' || uri.host != 'warden-register') {
       return;
     }
     final token = uri.queryParameters['token'];

@@ -14,61 +14,64 @@ void main() {
     expect(nextChargesMonth(january), DateTime(2027, 2));
   });
 
-  test('only unique successful PGPulse bookings by creation month count', () {
-    final included = successfulBookingsForMonth(
-      bookings: [
-        _booking(
-          id: 'PGP-confirmed',
-          status: BookingStatus.confirmed,
-          createdAt: DateTime(2026, 12, 12),
-          moveIn: DateTime(2027, 1, 15),
-          bookingAmount: 23000,
-        ),
-        _booking(
-          id: 'PGP-confirmed',
-          status: BookingStatus.confirmed,
-          createdAt: DateTime(2026, 12, 12),
-          moveIn: DateTime(2027, 1, 15),
-          bookingAmount: 23000,
-        ),
-        _booking(
-          id: 'PGP-pending',
-          status: BookingStatus.requested,
-          createdAt: DateTime(2026, 12, 16),
-        ),
-        _booking(
-          id: 'PGP-cancelled',
-          status: BookingStatus.cancelled,
-          createdAt: DateTime(2026, 12, 17),
-        ),
-        _booking(
-          id: 'offline-confirmed',
-          status: BookingStatus.confirmed,
-          createdAt: DateTime(2026, 12, 18),
-        ),
-        _booking(
-          id: 'PGP-next-month',
-          status: BookingStatus.confirmed,
-          createdAt: DateTime(2027, 1, 1),
-        ),
-        _booking(
-          id: 'PGP-no-date',
-          status: BookingStatus.confirmed,
-          createdAt: null,
-        ),
-        _booking(
-          id: 'PGP-other-owner',
-          pgId: 'other-pg',
-          status: BookingStatus.confirmed,
-          createdAt: DateTime(2026, 12, 18),
-        ),
-      ],
-      ownerPgIds: {'owner-pg'},
-      month: DateTime(2026, 12),
-    );
+  test(
+    'only unique successful ColivPulse bookings by creation month count',
+    () {
+      final included = successfulBookingsForMonth(
+        bookings: [
+          _booking(
+            id: 'PGP-confirmed',
+            status: BookingStatus.confirmed,
+            createdAt: DateTime(2026, 12, 12),
+            moveIn: DateTime(2027, 1, 15),
+            bookingAmount: 23000,
+          ),
+          _booking(
+            id: 'PGP-confirmed',
+            status: BookingStatus.confirmed,
+            createdAt: DateTime(2026, 12, 12),
+            moveIn: DateTime(2027, 1, 15),
+            bookingAmount: 23000,
+          ),
+          _booking(
+            id: 'PGP-pending',
+            status: BookingStatus.requested,
+            createdAt: DateTime(2026, 12, 16),
+          ),
+          _booking(
+            id: 'PGP-cancelled',
+            status: BookingStatus.cancelled,
+            createdAt: DateTime(2026, 12, 17),
+          ),
+          _booking(
+            id: 'offline-confirmed',
+            status: BookingStatus.confirmed,
+            createdAt: DateTime(2026, 12, 18),
+          ),
+          _booking(
+            id: 'PGP-next-month',
+            status: BookingStatus.confirmed,
+            createdAt: DateTime(2027, 1, 1),
+          ),
+          _booking(
+            id: 'PGP-no-date',
+            status: BookingStatus.confirmed,
+            createdAt: null,
+          ),
+          _booking(
+            id: 'PGP-other-owner',
+            pgId: 'other-pg',
+            status: BookingStatus.confirmed,
+            createdAt: DateTime(2026, 12, 18),
+          ),
+        ],
+        ownerPgIds: {'owner-pg'},
+        month: DateTime(2026, 12),
+      );
 
-    expect(included.map((booking) => booking.id), ['PGP-confirmed']);
-  });
+      expect(included.map((booking) => booking.id), ['PGP-confirmed']);
+    },
+  );
 
   test('summary adds subscription and rounded commission consistently', () {
     final summary = calculateOwnerChargeSummary(
@@ -127,19 +130,19 @@ void main() {
   test('reminders match the 5th, 8th, 10th and overdue dates', () {
     expect(
       ownerChargeReminderMessage(today: DateTime(2026, 12, 5), isPaid: false),
-      'Your PGPulse monthly charges are ready. Please complete your payment.',
+      'Your ColivPulse monthly charges are ready. Please complete your payment.',
     );
     expect(
       ownerChargeReminderMessage(today: DateTime(2026, 12, 8), isPaid: false),
-      'Reminder: Your PGPulse payment is still pending.',
+      'Reminder: Your ColivPulse payment is still pending.',
     );
     expect(
       ownerChargeReminderMessage(today: DateTime(2026, 12, 10), isPaid: false),
-      'Final reminder: Please complete your PGPulse payment today.',
+      'Final reminder: Please complete your ColivPulse payment today.',
     );
     expect(
       ownerChargeReminderMessage(today: DateTime(2026, 12, 11), isPaid: false),
-      'Your PGPulse charges are overdue. Please complete your payment.',
+      'Your ColivPulse charges are overdue. Please complete your payment.',
     );
     expect(
       ownerChargeReminderMessage(today: DateTime(2026, 12, 8), isPaid: true),

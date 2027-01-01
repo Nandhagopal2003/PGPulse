@@ -47,14 +47,14 @@ class SupportScreen extends ConsumerWidget {
           Text('Support', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
-            'Contact your PG owner or PGPulse support, or review your complaint history.',
+            'Contact your PG owner or ColivPulse support, or review your complaint history.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 16),
           Text(
-            'Contact PGPulse Support',
+            'Contact ColivPulse Support',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
@@ -62,7 +62,7 @@ class SupportScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             decoration: AppDecorations.card,
             child: const Text(
-              'PGPulse support contact details have not been configured in this app.',
+              'ColivPulse support contact details have not been configured in this app.',
             ),
           ),
           const SizedBox(height: 20),

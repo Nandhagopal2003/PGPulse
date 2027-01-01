@@ -66,7 +66,7 @@ void main() {
     expect(wordmark.style?.letterSpacing, -0.5);
     final wordmarkSpan = wordmark.textSpan! as TextSpan;
     final spans = wordmarkSpan.children!.cast<TextSpan>();
-    expect(spans[0].text, 'PG');
+    expect(spans[0].text, 'Coliv');
     expect(spans[0].style?.color, Colors.white);
     expect(spans[0].style?.fontWeight, FontWeight.w700);
     expect(spans[1].text, 'Pulse');

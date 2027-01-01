@@ -113,7 +113,7 @@ class _TenantOnboardingFlowState extends ConsumerState<TenantOnboardingFlow> {
           children: [
             Icon(Icons.home_work_rounded, color: AppColors.primary, size: 20),
             SizedBox(width: 8),
-            Text('PGPulse'),
+            Text('ColivPulse'),
           ],
         ),
         actions: [

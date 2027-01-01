@@ -305,7 +305,7 @@ class _GradientHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Verified by PGPulse on ${formatDate(verifiedOn)}',
+                'Verified by ColivPulse on ${formatDate(verifiedOn)}',
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
             ],

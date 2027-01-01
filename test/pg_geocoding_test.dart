@@ -13,7 +13,7 @@ import 'package:pgpulse/data/providers.dart';
 import 'support/fake_pg_geocoder.dart';
 
 void main() {
-  test('Nominatim identifies PGPulse and rate limits requests', () async {
+  test('Nominatim identifies ColivPulse and rate limits requests', () async {
     final requests = <http.Request>[];
     final requestTimes = <Duration>[];
     final stopwatch = Stopwatch()..start();
@@ -41,7 +41,7 @@ void main() {
       requests.first.url.queryParameters['q'],
       '18 Mount Road, Porur, Chennai',
     );
-    expect(requests.first.headers['user-agent'], contains('PGPulse'));
+    expect(requests.first.headers['user-agent'], contains('ColivPulse'));
     expect(
       (requestTimes[1] - requestTimes[0]).inMilliseconds,
       greaterThanOrEqualTo(1000),

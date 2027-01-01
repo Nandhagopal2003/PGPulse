@@ -30,7 +30,7 @@ if (releaseKeyPropertiesFile.exists() && !releaseSigningConfigured) {
 }
 
 android {
-    namespace = "com.pgpulse.pgpulse"
+    namespace = "com.colivpulse.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
 
@@ -44,7 +44,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.pgpulse.pgpulse"
+        applicationId = "com.colivpulse.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

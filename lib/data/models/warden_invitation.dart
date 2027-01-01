@@ -32,7 +32,7 @@ class WardenInvitation {
       : status;
 
   String get invitationUrl => Uri(
-    scheme: 'pgpulse',
+    scheme: 'colivpulse',
     host: 'warden-register',
     queryParameters: {'token': token},
   ).toString();

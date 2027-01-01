@@ -38,7 +38,7 @@ class AdminHomePage extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         Text(
-          'PGPulse Admin',
+          'ColivPulse Admin',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 16),

@@ -172,7 +172,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Verified video'), findsOneWidget);
-    expect(find.textContaining('Verified by PGPulse on'), findsOneWidget);
+    expect(find.textContaining('Verified by ColivPulse on'), findsOneWidget);
     expect(find.text('Wi-Fi'), findsOneWidget);
     expect(find.text('RO water'), findsOneWidget);
     expect(find.text('Washing machine'), findsOneWidget);

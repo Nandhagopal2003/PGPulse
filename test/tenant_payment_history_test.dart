@@ -192,7 +192,7 @@ void main() {
       final fields = paymentReceiptRows(booking);
       expect(
         paymentReceiptFileName(booking),
-        'PGPulse_Receipt_receipt_test_01.pdf',
+        'ColivPulse_Receipt_receipt_test_01.pdf',
       );
       expect(
         fields.map((row) => row.label),

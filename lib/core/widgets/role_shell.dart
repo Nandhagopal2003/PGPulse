@@ -58,7 +58,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                 height: 26,
               ),
               SizedBox(width: 8),
-              Text('PGPulse'),
+              Text('ColivPulse'),
             ],
           ),
         ),

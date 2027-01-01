@@ -270,16 +270,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 onTap: () => _info(
                   context,
                   'Help',
-                  'PGPulse on this phone uses saved demo data. No internet is required.',
+                  'ColivPulse on this phone uses saved demo data. No internet is required.',
                 ),
               ),
               ListTile(
                 title: const Text('About'),
-                subtitle: const Text('PGPulse for Chennai PGs'),
+                subtitle: const Text('ColivPulse for Chennai PGs'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _info(
                   context,
-                  'About PGPulse',
+                  'About ColivPulse',
                   'A PG management demo for owners in Chennai. Add rooms and beds without a 30-bed limit.',
                 ),
               ),
@@ -1067,8 +1067,8 @@ class _WardenInvitationDetailsSheet extends ConsumerWidget {
       await SharePlus.instance.share(
         ShareParams(
           text:
-              'Activate your PGPulse Warden account: ${invitation.invitationUrl}',
-          subject: 'PGPulse Warden invitation',
+              'Activate your ColivPulse Warden account: ${invitation.invitationUrl}',
+          subject: 'ColivPulse Warden invitation',
         ),
       );
     } catch (_) {

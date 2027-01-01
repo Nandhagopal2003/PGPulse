@@ -228,7 +228,7 @@ class _BookingCard extends StatelessWidget {
             XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName),
           ],
           fileNameOverrides: [fileName],
-          subject: 'PGPulse payment receipt',
+          subject: 'ColivPulse payment receipt',
         ),
       );
     } on Exception {

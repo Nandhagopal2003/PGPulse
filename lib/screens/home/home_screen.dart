@@ -312,7 +312,7 @@ class _NewTenantHomeState extends ConsumerState<_NewTenantHome> {
           ),
         ),
         const SizedBox(height: 24),
-        Text('Why PGPulse?', style: Theme.of(context).textTheme.titleLarge),
+        Text('Why ColivPulse?', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         SizedBox(
           height: 42,
@@ -372,8 +372,8 @@ class _NewTenantHomeState extends ConsumerState<_NewTenantHome> {
       await SharePlus.instance.share(
         ShareParams(
           text:
-              'Know a PG owner in Chennai? Help them go digital with PGPulse.',
-          subject: 'PGPulse',
+              'Know a PG owner in Chennai? Help them go digital with ColivPulse.',
+          subject: 'ColivPulse',
         ),
       );
     } on Exception {
@@ -386,7 +386,7 @@ class _NewTenantHomeState extends ConsumerState<_NewTenantHome> {
   void _showShareError(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Could not share PGPulse. Please try again.'),
+        content: Text('Could not share ColivPulse. Please try again.'),
       ),
     );
   }
@@ -654,7 +654,7 @@ class _OwnerShareCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Help them go digital with PGPulse.',
+            'Help them go digital with ColivPulse.',
             style: textStyle.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),

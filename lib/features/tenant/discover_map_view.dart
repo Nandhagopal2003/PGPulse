@@ -203,7 +203,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView>
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.pgpulse.pgpulse',
+                  userAgentPackageName: 'com.colivpulse.app',
                   maxNativeZoom: 19,
                   reset: _tileReset.stream,
                   errorTileCallback: _handleTileError,

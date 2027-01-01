@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OwnerShell), findsOneWidget);
-    expect(find.text('PGPulse'), findsOneWidget);
+    expect(find.text('ColivPulse'), findsOneWidget);
     expect(find.byType(WardenShell), findsNothing);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
 

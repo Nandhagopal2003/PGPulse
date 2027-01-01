@@ -334,7 +334,7 @@ class _PGPulseSplashScreenState extends ConsumerState<PGPulseSplashScreen>
       TextSpan(
         children: [
           TextSpan(
-            text: 'PG',
+            text: 'Coliv',
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,

@@ -30,7 +30,7 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
 
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: 136,
+        leadingWidth: 160,
         leading: Padding(
           padding: const EdgeInsets.only(left: 12),
           child: Row(
@@ -41,11 +41,11 @@ class _OwnerShellState extends ConsumerState<OwnerShell> {
                 width: 26,
                 height: 26,
                 fit: BoxFit.contain,
-                semanticLabel: 'PGPulse',
+                semanticLabel: 'ColivPulse',
               ),
               const SizedBox(width: 8),
               Text(
-                'PGPulse',
+                'ColivPulse',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: AppColors.primaryDark,
                   fontWeight: FontWeight.w700,

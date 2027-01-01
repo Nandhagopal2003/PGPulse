@@ -53,7 +53,7 @@ void main() {
 
     expect(find.byType(PhoneScreen), findsOneWidget);
     expect(find.text('Get Started now'), findsOneWidget);
-    expect(find.text('PGPulse'), findsNothing);
+    expect(find.text('ColivPulse'), findsNothing);
     expect(find.text('Try a demo'), findsOneWidget);
     expect(prefs.getBool(AppOnboardingKeys.complete), isTrue);
   });
@@ -176,7 +176,6 @@ void main() {
       prefs.getString(demoAccountsStorageKey),
       contains('new.tenant@example.com'),
     );
-
   });
 
   testWidgets('owner enquiry link opens the enquiry screen', (tester) async {

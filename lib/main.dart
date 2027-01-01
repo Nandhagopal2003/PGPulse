@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/app.dart';
 import 'package:pgpulse/data/local_data_store.dart';
+import 'package:pgpulse/data/remote/supabase_provider.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,11 +11,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   final prefs = await SharedPreferences.getInstance();
+  final supabase = await connectSupabase();
   runApp(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         localDataStoreProvider.overrideWithValue(LocalDataStore(prefs)),
+        supabaseClientProvider.overrideWithValue(supabase),
       ],
       child: const PgPulseApp(),
     ),

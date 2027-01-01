@@ -1,6 +1,6 @@
 {
-    "name": "PGPulse",
-    "short_name": "PGPulse",
+    "name": "ColivPulse",
+    "short_name": "ColivPulse",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0F766E",

@@ -22,7 +22,7 @@ class LegalDocumentScreen extends StatelessWidget {
           Text(title, style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 16),
           Text(
-            'Placeholder for the official PGPulse $title document.',
+            'Placeholder for the official ColivPulse $title document.',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),

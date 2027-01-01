@@ -152,7 +152,8 @@ class NotificationsScreen extends ConsumerWidget {
                       '${ownerChargeMonth.month}_${today.day}',
                     ),
                     icon: Icons.account_balance_wallet_outlined,
-                    title: 'PGPulse charges · ${formatMonth(ownerChargeMonth)}',
+                    title:
+                        'ColivPulse charges · ${formatMonth(ownerChargeMonth)}',
                     message:
                         '$ownerReminder Estimated amount: '
                         '${formatInr(ownerChargeSummary.totalPayable)}',

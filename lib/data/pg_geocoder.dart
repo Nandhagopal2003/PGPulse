@@ -21,7 +21,7 @@ class NominatimPgGeocoder implements PgGeocoder {
 
   static const _minimumRequestInterval = Duration(seconds: 1);
   static const _userAgent =
-      'PGPulse/1.0 (https://github.com/Nandhagopal2003/PGPulse)';
+      'ColivPulse/1.0 (https://github.com/Nandhagopal2003/PGPulse)';
 
   final http.Client _client;
   Future<void> _requestQueue = Future<void>.value();

@@ -144,7 +144,7 @@ class AdminProfilePage extends ConsumerWidget {
             child: ListTile(
               leading: Icon(Icons.info_outline, color: AppColors.primary),
               title: Text('App information'),
-              subtitle: Text('PGPulse · Version 1.0.0'),
+              subtitle: Text('ColivPulse · Version 1.0.0'),
             ),
           ),
           const SizedBox(height: 16),

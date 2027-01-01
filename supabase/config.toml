@@ -1,0 +1,5 @@
+project_id = "colivpulse"
+
+# The database calls this function with its own secret, not a user's login.
+[functions.send-push]
+verify_jwt = false

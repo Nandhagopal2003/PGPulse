@@ -24,7 +24,7 @@ void main() {
       ),
     );
 
-    expect(find.text('PGPulse platform revenue'), findsOneWidget);
+    expect(find.text('ColivPulse platform revenue'), findsOneWidget);
     expect(find.textContaining('tenant rent is excluded'), findsOneWidget);
     expect(find.text('Revenue'), findsOneWidget);
   });

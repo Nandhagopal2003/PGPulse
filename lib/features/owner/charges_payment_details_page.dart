@@ -171,7 +171,7 @@ class _ChargesPaymentDetailsPageState
       final app = await showMockUpiSheet(
         context,
         amount: widget.summary.totalPayable,
-        title: 'PGPulse charges',
+        title: 'ColivPulse charges',
       );
       if (app == null || !mounted) {
         return;

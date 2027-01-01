@@ -1,4 +1,4 @@
-# PGPulse
+# ColivPulse
 
 ## Run the local demo
 
