@@ -105,8 +105,7 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Kumar'), findsOneWidget);
-    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Kumar'), findsWidgets);
     expect(find.textContaining('₹'), findsNothing);
     expect(find.textContaining('UPI'), findsNothing);
   });

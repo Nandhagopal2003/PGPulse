@@ -74,7 +74,9 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
         .watch(bookingsProvider)
         .where(
           (item) =>
-              item.pgId == pg.id && item.status == BookingStatus.requested,
+              item.pgId == pg.id &&
+              (item.status == BookingStatus.requested ||
+                  item.status == BookingStatus.approved),
         )
         .toList();
 

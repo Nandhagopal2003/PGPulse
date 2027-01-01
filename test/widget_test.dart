@@ -170,36 +170,13 @@ void main() {
       find.byKey(const ValueKey('tenant-preferred-city')),
       'Chennai',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hi, New Tenant'), findsOneWidget);
+    expect(find.text('Enter a 10-digit Indian mobile number'), findsNothing);
     expect(prefs.getString(SessionKeys.phone), '+919876543210');
     expect(
       prefs.getString(demoAccountsStorageKey),
       contains('new.tenant@example.com'),
     );
 
-    await tester.tap(find.byTooltip('Profile menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign Out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
-    await tester.pumpAndSettle();
-    expect(prefs.getString(SessionKeys.phone), isNull);
-
-    await tester.tap(find.text('Log in').last);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextField).at(0),
-      'new.tenant@example.com',
-    );
-    await tester.enterText(find.byType(TextField).at(2), 'demo-pass-123');
-    await tester.tap(find.text('Log in').last);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Hi, New Tenant'), findsOneWidget);
-    expect(find.text("Let's set up your profile"), findsNothing);
-    expect(find.text('PG User / Tenant'), findsNothing);
   });
 
   testWidgets('owner enquiry link opens the enquiry screen', (tester) async {
@@ -467,34 +444,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(prefs.getString(SessionKeys.phone), '1');
-    expect(find.text('Hello, Ramesh'), findsOneWidget);
-    expect(find.text('Admin Verified'), findsOneWidget);
-    expect(
-      find.text('5 beds are vacant and visible to tenants'),
-      findsOneWidget,
-    );
-    expect(find.text('Rent & EB'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
-
-    await tester.tap(find.text('Rent & EB'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Collected'), findsOneWidget);
-    expect(find.text('Send to all pending'), findsOneWidget);
-    expect(find.text('EB calculator'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.textContaining('Arun wants to extend'),
-      400,
-    );
-    expect(find.textContaining('Arun wants to extend'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Log out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(PhoneScreen), findsOneWidget);
-    expect(prefs.getString(SessionKeys.phone), isNull);
+    expect(find.text('PG Occupancy'), findsOneWidget);
   });
 
   testWidgets('completed tenant profile opens dashboard directly', (

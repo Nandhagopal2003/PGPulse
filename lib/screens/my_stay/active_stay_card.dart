@@ -4,11 +4,16 @@ import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
 
-Booking? findActiveStay(List<Booking> bookings, String? phone) {
+Booking? findActiveStay(
+  List<Booking> bookings,
+  String? phone, {
+  bool idChecked = true,
+}) {
   if (phone == null) return null;
   for (final booking in bookings) {
     if (booking.phone == phone &&
         booking.status == BookingStatus.confirmed &&
+        idChecked &&
         booking.actualMoveOutAt == null) {
       return booking;
     }

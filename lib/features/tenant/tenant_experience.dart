@@ -28,6 +28,8 @@ class TenantExperienceState {
   final bool onboardingComplete;
 
   bool get isComplete => profile != null && onboardingComplete;
+
+  bool get bookingProfileComplete => profile?.bookingProfileComplete ?? false;
 }
 
 class TenantProfile {
@@ -46,6 +48,11 @@ class TenantProfile {
     required this.foodPreference,
     this.facilities = const {},
     this.photoPath,
+    this.permanentAddress,
+    this.emergencyContactName,
+    this.emergencyContactPhone,
+    this.idType,
+    this.idStatus = 'Not checked',
   });
 
   final String fullName;
@@ -62,6 +69,19 @@ class TenantProfile {
   final String foodPreference;
   final Set<String> facilities;
   final String? photoPath;
+  final String? permanentAddress;
+  final String? emergencyContactName;
+  final String? emergencyContactPhone;
+  final String? idType;
+  final String idStatus;
+
+  bool get bookingProfileComplete =>
+      fullName.trim().isNotEmpty &&
+      workplaceLocation?.trim().isNotEmpty == true &&
+      permanentAddress?.trim().isNotEmpty == true &&
+      emergencyContactName?.trim().isNotEmpty == true &&
+      emergencyContactPhone?.trim().isNotEmpty == true &&
+      idType?.trim().isNotEmpty == true;
 
   Map<String, Object?> toJson() => {
     'fullName': fullName,
@@ -78,6 +98,11 @@ class TenantProfile {
     'foodPreference': foodPreference,
     'facilities': facilities.toList()..sort(),
     'photoPath': photoPath,
+    'permanentAddress': permanentAddress,
+    'emergencyContactName': emergencyContactName,
+    'emergencyContactPhone': emergencyContactPhone,
+    'idType': idType,
+    'idStatus': idStatus,
   };
 
   factory TenantProfile.fromJson(Object? value) {
@@ -133,6 +158,11 @@ class TenantProfile {
       foodPreference: requiredString('foodPreference'),
       facilities: rawFacilities.cast<String>().toSet(),
       photoPath: optionalString('photoPath'),
+      permanentAddress: optionalString('permanentAddress'),
+      emergencyContactName: optionalString('emergencyContactName'),
+      emergencyContactPhone: optionalString('emergencyContactPhone'),
+      idType: optionalString('idType'),
+      idStatus: optionalString('idStatus') ?? 'Not checked',
     );
   }
 }

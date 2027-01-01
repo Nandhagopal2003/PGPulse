@@ -10,6 +10,7 @@ import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:pgpulse/features/tenant/rent_payment_details_page.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/screens/home/home_screen.dart';
 import 'package:pgpulse/screens/my_stay/my_stay_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +31,25 @@ void main() {
     await container
         .read(authProvider.notifier)
         .login(const AppUser(name: 'Arun', phone: '2', role: UserRole.tenant));
+    await container
+        .read(tenantExperienceProvider.notifier)
+        .saveProfile(
+          const TenantProfile(
+            fullName: 'Arun',
+            preferredCity: 'Chennai',
+            accommodation: 'No preference',
+            occupation: 'Student',
+            roomSharing: 'No preference',
+            foodPreference: 'No preference',
+            workplaceLocation: 'College',
+            photoPath: '/tmp/photo.jpg',
+            permanentAddress: 'Chennai',
+            emergencyContactName: 'Parent',
+            emergencyContactPhone: '9876543210',
+            idType: 'Masked Aadhaar',
+            idStatus: 'Checked',
+          ),
+        );
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -63,25 +83,51 @@ void main() {
     await container
         .read(authProvider.notifier)
         .login(const AppUser(name: 'Arun', phone: '2', role: UserRole.tenant));
-    final today = DateTime.now();
-    container
-        .read(bookingsProvider.notifier)
-        .request(
-          Booking(
-            id: 'test_current_stay',
-            pgId: 'pg_guindy',
-            pgName: 'Test PG',
-            guestName: 'Arun',
-            phone: '2',
-            sharing: SharingType.two,
-            ac: false,
-            status: BookingStatus.confirmed,
-            moveIn: DateTime(today.year, today.month, 1),
-            checkOut: DateTime(today.year, today.month + 1, 1),
-            bedCode: 'B1',
-            rent: 9000,
+    await container
+        .read(tenantExperienceProvider.notifier)
+        .saveProfile(
+          const TenantProfile(
+            fullName: 'Arun',
+            preferredCity: 'Chennai',
+            accommodation: 'No preference',
+            occupation: 'Student',
+            roomSharing: 'No preference',
+            foodPreference: 'No preference',
+            workplaceLocation: 'College',
+            photoPath: '/tmp/photo.jpg',
+            permanentAddress: 'Chennai',
+            emergencyContactName: 'Parent',
+            emergencyContactPhone: '9876543210',
+            idType: 'Masked Aadhaar',
+            idStatus: 'Checked',
           ),
         );
+    final today = DateTime.now();
+    final booking = Booking(
+      id: 'test_current_stay',
+      pgId: 'pg_guindy',
+      pgName: 'Test PG',
+      guestName: 'Arun',
+      phone: '2',
+      sharing: SharingType.two,
+      ac: false,
+      status: BookingStatus.requested,
+      moveIn: DateTime(today.year, today.month, 1),
+      checkOut: DateTime(today.year, today.month + 1, 1),
+      bedCode: 'B1',
+      rent: 9000,
+    );
+    expect(container.read(bookingsProvider.notifier).request(booking), isTrue);
+    expect(
+      container.read(bookingsProvider.notifier).approve(booking.id),
+      isTrue,
+    );
+    expect(
+      container
+          .read(bookingsProvider.notifier)
+          .recordPayment(booking.id, 'GPay'),
+      isTrue,
+    );
 
     await tester.pumpWidget(
       UncontrolledProviderScope(

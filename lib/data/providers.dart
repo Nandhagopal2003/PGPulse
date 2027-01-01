@@ -25,6 +25,7 @@ import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/models/warden_assignment.dart';
 import 'package:pgpulse/data/models/warden_invitation.dart';
 import 'package:pgpulse/data/pg_geocoder.dart';
+import 'package:pgpulse/features/tenant/booking_quote.dart';
 
 final ownerBedsProvider = NotifierProvider<OwnerBedsNotifier, List<Bed>>(
   OwnerBedsNotifier.new,
@@ -55,6 +56,35 @@ class OwnerBedsNotifier extends PersistedListNotifier<Bed> {
             clearTenant: status == BedStatus.vacant,
             clearDueDate: status != BedStatus.due,
           )
+        else
+          bed,
+    ];
+    persist();
+    if (status == BedStatus.vacant) {
+      _allotPendingConfirmedTenant(bedId);
+    }
+  }
+
+  void _allotPendingConfirmedTenant(String bedId) {
+    final booking = ref
+        .read(bookingsProvider)
+        .where(
+          (item) =>
+              item.bedCode == bedId &&
+              item.status == BookingStatus.confirmed &&
+              item.actualMoveOutAt == null,
+        )
+        .firstOrNull;
+    if (booking == null) return;
+    final tenant = ref
+        .read(tenantsProvider)
+        .where((item) => item.id == 'tenant_${booking.id}')
+        .firstOrNull;
+    if (tenant == null) return;
+    state = [
+      for (final bed in state)
+        if (bed.id == bedId)
+          bed.copyWith(status: BedStatus.paid, tenantId: tenant.id)
         else
           bed,
     ];
@@ -155,9 +185,14 @@ class TenantsNotifier extends PersistedListNotifier<Tenant> {
   void markLeft(String bedId) {
     final today = DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
+    final bedTenantId = ref
+        .read(ownerBedsProvider)
+        .where((item) => item.id == bedId)
+        .firstOrNull
+        ?.tenantId;
     state = [
       for (final tenant in state)
-        if (tenant.bedId == bedId && !tenant.left)
+        if (tenant.bedId == bedId && tenant.id == bedTenantId && !tenant.left)
           tenant.copyWith(left: true, checkOut: tenant.checkOut ?? day)
         else
           tenant,
@@ -1386,7 +1421,13 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
     if (state.any((existing) => existing.id == booking.id) ||
         (booking.status != BookingStatus.requested &&
             booking.status != BookingStatus.confirmed) ||
-        _bedIsUnavailable(booking.pgId, booking.bedCode)) {
+        state.any(
+          (existing) =>
+              existing.phone == booking.phone &&
+              existing.pgId == booking.pgId &&
+              existing.bedCode == booking.bedCode &&
+              existing.status == BookingStatus.requested,
+        )) {
       return false;
     }
     state = [booking, ...state];
@@ -1395,55 +1436,23 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
   }
 
   bool approve(String bookingId) {
+    expireApproved(DateTime.now());
     final booking = state.where((item) => item.id == bookingId).firstOrNull;
-    if (booking == null ||
-        booking.status != BookingStatus.requested ||
-        _bedIsUnavailable(
-          booking.pgId,
-          booking.bedCode,
-          ignoringBookingId: bookingId,
-        )) {
+    if (booking == null || booking.status != BookingStatus.requested) {
+      return false;
+    }
+    final queue = _queueForBed(booking.pgId, booking.bedCode);
+    if (queue.firstOrNull?.id != booking.id ||
+        _bedHasBlockingBooking(booking.pgId, booking.bedCode) ||
+        _bedIsOccupied(booking.pgId, booking.bedCode)) {
       return false;
     }
 
-    final bedCode = booking.bedCode;
-    if (bedCode != null) {
-      final bed = ref
-          .read(ownerBedsProvider)
-          .where((item) => item.id == bedCode)
-          .firstOrNull;
-      if (bed != null) {
-        final room = ref
-            .read(roomsProvider)
-            .where((item) => item.id == bed.roomId)
-            .firstOrNull;
-        if (room == null ||
-            room.pgId != booking.pgId ||
-            !ref
-                .read(ownerBedsProvider.notifier)
-                .assignTenant(
-                  Tenant(
-                    id: 'tenant_${booking.id}',
-                    name: booking.guestName,
-                    phone: booking.phone,
-                    rent: booking.rent,
-                    ebShare: 0,
-                    checkIn: booking.moveIn,
-                    bedId: bed.id,
-                    pgId: booking.pgId,
-                    roomNumber: room.number,
-                    bedCode: bed.code,
-                  ),
-                )) {
-          return false;
-        }
-      }
-    }
-
+    final approvedAt = DateTime.now();
     state = [
       for (final item in state)
         if (item.id == bookingId)
-          item.copyWith(status: BookingStatus.confirmed)
+          item.copyWith(status: BookingStatus.approved, approvedAt: approvedAt)
         else
           item,
     ];
@@ -1455,20 +1464,10 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
     final normalizedReason = reason.trim();
     final booking = state.where((item) => item.id == bookingId).firstOrNull;
     if (booking == null ||
-        booking.status != BookingStatus.requested ||
+        (booking.status != BookingStatus.requested &&
+            booking.status != BookingStatus.approved) ||
         normalizedReason.isEmpty) {
       return false;
-    }
-    if (booking.bedCode != null) {
-      final bed = ref
-          .read(ownerBedsProvider)
-          .where((item) => item.id == booking.bedCode)
-          .firstOrNull;
-      if (bed != null) {
-        ref
-            .read(ownerBedsProvider.notifier)
-            .setStatus(bed.id, BedStatus.vacant);
-      }
     }
     state = [
       for (final item in state)
@@ -1485,16 +1484,74 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
   }
 
   bool recordPayment(String bookingId, String upiApp) {
+    expireApproved(DateTime.now());
     final booking = state.where((item) => item.id == bookingId).firstOrNull;
     if (booking == null ||
-        booking.status != BookingStatus.confirmed ||
+        booking.status != BookingStatus.approved ||
+        booking.approvedAt == null ||
+        DateTime.now().isAfter(
+          booking.approvedAt!.add(const Duration(hours: 6)),
+        ) ||
         upiApp.trim().isEmpty) {
       return false;
     }
+
+    final proratedRent = stayQuote(
+      monthlyRent: booking.rent,
+      moveInDate: booking.moveIn,
+    ).rent;
+    final bedCode = booking.bedCode;
+    final bed = bedCode == null
+        ? null
+        : ref
+              .read(ownerBedsProvider)
+              .where((item) => item.id == bedCode)
+              .firstOrNull;
+    Tenant? tenant;
+    if (bed != null) {
+      final room = ref
+          .read(roomsProvider)
+          .where((item) => item.id == bed.roomId)
+          .firstOrNull;
+      if (room != null) {
+        tenant = Tenant(
+          id: 'tenant_${booking.id}',
+          name: booking.guestName,
+          phone: booking.phone,
+          rent: booking.rent,
+          ebShare: 0,
+          checkIn: booking.moveIn,
+          bedId: bed.id,
+          pgId: booking.pgId,
+          roomNumber: room.number,
+          bedCode: bed.code,
+        );
+      }
+    }
+
+    if (tenant != null) {
+      if (bed != null && bed.status == BedStatus.vacant) {
+        ref.read(ownerBedsProvider.notifier).assignTenant(tenant);
+      } else {
+        ref.read(tenantsProvider.notifier).upsert(tenant);
+      }
+    }
+
     state = [
       for (final item in state)
         if (item.id == bookingId)
-          item.copyWith(upiApp: upiApp, bookingAmount: item.rent)
+          item.copyWith(
+            upiApp: upiApp,
+            bookingAmount: proratedRent,
+            status: BookingStatus.confirmed,
+          )
+        else if (item.pgId == booking.pgId &&
+            item.bedCode == booking.bedCode &&
+            item.status == BookingStatus.requested)
+          item.copyWith(
+            status: BookingStatus.cancelled,
+            rejectionReason: 'Bed taken. Choose another bed or PG.',
+          )
         else
           item,
     ];
@@ -1502,7 +1559,7 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
     return true;
   }
 
-  bool _bedIsUnavailable(
+  bool _bedHasBlockingBooking(
     String pgId,
     String? bedCode, {
     String? ignoringBookingId,
@@ -1515,9 +1572,60 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
           booking.id != ignoringBookingId &&
           booking.pgId == pgId &&
           booking.bedCode == bedCode &&
-          (booking.status == BookingStatus.requested ||
-              booking.status == BookingStatus.confirmed),
+          (booking.status == BookingStatus.approved ||
+              (booking.status == BookingStatus.confirmed &&
+                  booking.actualMoveOutAt == null)),
     );
+  }
+
+  bool _bedIsOccupied(String pgId, String? bedCode) {
+    if (bedCode == null) return false;
+    final bed = ref
+        .read(ownerBedsProvider)
+        .where((item) => item.id == bedCode)
+        .firstOrNull;
+    return bed != null && bed.status != BedStatus.vacant;
+  }
+
+  List<Booking> _queueForBed(String pgId, String? bedCode) {
+    if (bedCode == null) return const [];
+    final queue =
+        state
+            .where(
+              (item) =>
+                  item.pgId == pgId &&
+                  item.bedCode == bedCode &&
+                  item.status == BookingStatus.requested,
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                (a.createdAt ?? a.moveIn).compareTo(b.createdAt ?? b.moveIn),
+          );
+    return queue;
+  }
+
+  void expireApproved([DateTime? now]) {
+    final timestamp = now ?? DateTime.now();
+    var changed = false;
+    final next = [
+      for (final booking in state)
+        if (booking.status == BookingStatus.approved &&
+            booking.approvedAt != null &&
+            timestamp.isAfter(
+              booking.approvedAt!.add(const Duration(hours: 6)),
+            ))
+          () {
+            changed = true;
+            return booking.copyWith(status: BookingStatus.expired);
+          }()
+        else
+          booking,
+    ];
+    if (changed) {
+      state = next;
+      persist();
+    }
   }
 
   void markActualMoveOut(String bookingId, DateTime movedOutAt) {

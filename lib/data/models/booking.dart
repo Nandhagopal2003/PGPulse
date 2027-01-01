@@ -20,6 +20,7 @@ class Booking {
     this.createdAt,
     this.bookingAmount,
     this.actualMoveOutAt,
+    this.approvedAt,
     this.rejectionReason,
   });
 
@@ -41,6 +42,7 @@ class Booking {
   final DateTime? createdAt;
   final int? bookingAmount;
   final DateTime? actualMoveOutAt;
+  final DateTime? approvedAt;
   final String? rejectionReason;
 
   Map<String, Object?> toJson() => {
@@ -62,6 +64,7 @@ class Booking {
     'createdAt': createdAt?.toIso8601String(),
     'bookingAmount': bookingAmount,
     'actualMoveOutAt': actualMoveOutAt?.toIso8601String(),
+    'approvedAt': approvedAt?.toIso8601String(),
     'rejectionReason': rejectionReason,
   };
 
@@ -92,6 +95,9 @@ class Booking {
       actualMoveOutAt: json['actualMoveOutAt'] == null
           ? null
           : DateTime.parse(json['actualMoveOutAt'] as String),
+      approvedAt: json['approvedAt'] == null
+          ? null
+          : DateTime.parse(json['approvedAt'] as String),
       rejectionReason: json['rejectionReason'] as String?,
     );
   }
@@ -103,6 +109,7 @@ class Booking {
     String? upiApp,
     int? bookingAmount,
     DateTime? actualMoveOutAt,
+    DateTime? approvedAt,
     String? rejectionReason,
   }) {
     return Booking(
@@ -124,6 +131,7 @@ class Booking {
       createdAt: createdAt,
       bookingAmount: bookingAmount ?? this.bookingAmount,
       actualMoveOutAt: actualMoveOutAt ?? this.actualMoveOutAt,
+      approvedAt: approvedAt ?? this.approvedAt,
       rejectionReason: rejectionReason ?? this.rejectionReason,
     );
   }

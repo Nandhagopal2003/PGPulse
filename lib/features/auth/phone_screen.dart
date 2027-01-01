@@ -93,6 +93,14 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       return;
     }
 
+    if (_selectedCountry.code == 'IN' && phone.length != 10) {
+      setState(
+        () => _error =
+            'Enter a 10-digit Indian mobile number without country code.',
+      );
+      return;
+    }
+
     final e164 = '+${_selectedCountry.fullCountryCode}$phone';
     final isoCode = IsoCode.values.where(
       (code) => code.name == _selectedCountry.code,

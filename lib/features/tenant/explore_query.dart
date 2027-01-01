@@ -233,7 +233,10 @@ extension ExploreSortX on ExploreSort {
 bool holdsListedBed(Booking booking) {
   final paidHere =
       booking.id.startsWith('live_') || booking.id.startsWith('PGP-');
-  return paidHere && booking.status != BookingStatus.cancelled;
+  return paidHere &&
+      booking.actualMoveOutAt == null &&
+      (booking.status == BookingStatus.approved ||
+          booking.status == BookingStatus.confirmed);
 }
 
 int listedBeds(Pg pg, List<Booking> bookings) {

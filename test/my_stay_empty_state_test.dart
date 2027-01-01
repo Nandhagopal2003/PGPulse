@@ -108,6 +108,64 @@ void main() {
     expect(find.text('Requests & Complaints'), findsNothing);
   });
 
+  testWidgets('approved booking shows and opens tenant payment', (
+    tester,
+  ) async {
+    final container = await _tenantContainer();
+    addTearDown(container.dispose);
+    final now = DateTime.now();
+    final requested = Booking(
+      id: 'pending-first',
+      pgId: 'pg_guindy',
+      pgName: 'Test PG',
+      guestName: 'New Tenant',
+      phone: '9000000099',
+      sharing: SharingType.two,
+      ac: false,
+      status: BookingStatus.requested,
+      moveIn: now,
+      rent: 9000,
+      bedCode: 'B1',
+      createdAt: now,
+    );
+    final approved = Booking(
+      id: 'approved-payment',
+      pgId: 'pg_guindy',
+      pgName: 'Test PG',
+      guestName: 'New Tenant',
+      phone: '9000000099',
+      sharing: SharingType.two,
+      ac: false,
+      status: BookingStatus.requested,
+      moveIn: now,
+      rent: 9000,
+      bedCode: 'B1',
+      createdAt: now.subtract(const Duration(minutes: 1)),
+    );
+    expect(container.read(bookingsProvider.notifier).request(approved), isTrue);
+    expect(
+      container.read(bookingsProvider.notifier).approve(approved.id),
+      isTrue,
+    );
+    expect(
+      container.read(bookingsProvider.notifier).request(requested),
+      isTrue,
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: MyStayScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pay demo amount'), findsOneWidget);
+    await tester.tap(find.text('Pay demo amount'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mock UPI payment. No money moves.'), findsOneWidget);
+  });
+
   testWidgets('confirmed move-out displays the completed-stay empty state', (
     tester,
   ) async {
@@ -122,12 +180,22 @@ void main() {
       phone: '9000000099',
       sharing: SharingType.two,
       ac: false,
-      status: BookingStatus.confirmed,
+      status: BookingStatus.requested,
       moveIn: now,
-      bedCode: '201A',
+      bedCode: 'B1',
       rent: 9000,
     );
-    container.read(bookingsProvider.notifier).request(booking);
+    expect(container.read(bookingsProvider.notifier).request(booking), isTrue);
+    expect(
+      container.read(bookingsProvider.notifier).approve(booking.id),
+      isTrue,
+    );
+    expect(
+      container
+          .read(bookingsProvider.notifier)
+          .recordPayment(booking.id, 'GPay'),
+      isTrue,
+    );
     final request = LeaveRequest(
       id: 'completed-stay-leave',
       pgId: booking.pgId,

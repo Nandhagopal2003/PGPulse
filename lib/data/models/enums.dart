@@ -78,12 +78,14 @@ extension ComplaintCategoryX on ComplaintCategory {
   };
 }
 
-enum BookingStatus { requested, confirmed, cancelled }
+enum BookingStatus { requested, approved, confirmed, expired, cancelled }
 
 extension BookingStatusX on BookingStatus {
   String get label => switch (this) {
     BookingStatus.requested => 'Requested',
+    BookingStatus.approved => 'Approved',
     BookingStatus.confirmed => 'Confirmed',
+    BookingStatus.expired => 'Expired',
     BookingStatus.cancelled => 'Cancelled',
   };
 }

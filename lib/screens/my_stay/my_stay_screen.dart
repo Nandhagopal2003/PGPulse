@@ -15,9 +15,31 @@ import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/rent_payment_details_page.dart';
+import 'package:pgpulse/features/tenant/booking_quote.dart';
+import 'package:pgpulse/features/tenant/mock_upi_sheet.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/screens/my_stay/active_stay_card.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+Future<void> _payApprovedBooking(
+  BuildContext context,
+  WidgetRef ref,
+  Booking booking,
+) async {
+  if (!context.mounted) return;
+  final amount = stayQuote(
+    monthlyRent: booking.rent,
+    moveInDate: booking.moveIn,
+  ).rent;
+  final app = await showMockUpiSheet(
+    context,
+    amount: amount,
+    title: 'Demo payment after approval',
+  );
+  if (app == null || !context.mounted) return;
+  ref.read(bookingsProvider.notifier).recordPayment(booking.id, app);
+}
 
 class MyStayScreen extends ConsumerWidget {
   const MyStayScreen({super.key});
@@ -26,15 +48,27 @@ class MyStayScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final bookings = ref.watch(bookingsProvider);
-    final stay = findActiveStay(bookings, user?.phone);
+    final profile = ref.watch(tenantExperienceProvider).profile;
+    final stay = findActiveStay(
+      bookings,
+      user?.phone,
+      idChecked: profile?.idStatus == 'Checked',
+    );
     if (stay == null) {
-      final pendingBooking = bookings
-          .where(
-            (booking) =>
-                booking.phone == user?.phone &&
-                booking.status == BookingStatus.requested,
-          )
-          .firstOrNull;
+      final tenantBookings = bookings
+          .where((booking) => booking.phone == user?.phone)
+          .toList();
+      final pendingBooking =
+          tenantBookings
+              .where((booking) => booking.status == BookingStatus.approved)
+              .firstOrNull ??
+          tenantBookings
+              .where(
+                (booking) =>
+                    booking.status == BookingStatus.requested ||
+                    booking.status == BookingStatus.approved,
+              )
+              .firstOrNull;
       final rejectedBooking = bookings
           .where(
             (booking) =>
@@ -53,6 +87,9 @@ class MyStayScreen extends ConsumerWidget {
         onExplore: () => ref
             .read(tenantTabProvider.notifier)
             .select(TenantTabIndex.discover),
+        onPayApproved: pendingBooking == null
+            ? null
+            : () => _payApprovedBooking(context, ref, pendingBooking),
       );
     }
 
@@ -408,12 +445,14 @@ class _NoStayState extends StatelessWidget {
     required this.rejectedBooking,
     required this.completedStay,
     required this.onExplore,
+    required this.onPayApproved,
   });
 
   final Booking? pendingBooking;
   final Booking? rejectedBooking;
   final bool completedStay;
   final VoidCallback onExplore;
+  final VoidCallback? onPayApproved;
 
   @override
   Widget build(BuildContext context) {
@@ -476,19 +515,29 @@ class _NoStayState extends StatelessWidget {
                     const SizedBox(height: 10),
                     Center(
                       child: StatusChip(
-                        label: 'Waiting for owner approval',
+                        label: pendingBooking!.status == BookingStatus.approved
+                            ? 'Awaiting payment'
+                            : 'Waiting for owner approval',
                         color: AppColors.notice,
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      '${pendingBooking!.pgName} has received your request. '
-                      'Waiting for owner approval.',
+                      pendingBooking!.status == BookingStatus.approved
+                          ? '${pendingBooking!.pgName} approved your request. Pay within 6 hours to confirm.'
+                          : '${pendingBooking!.pgName} has received your request. Waiting for owner approval.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textMuted,
                       ),
                     ),
+                    if (pendingBooking!.status == BookingStatus.approved) ...[
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: onPayApproved,
+                        child: const Text('Pay demo amount'),
+                      ),
+                    ],
                   ] else if (rejectedBooking != null) ...[
                     Text(
                       'Booking request rejected',

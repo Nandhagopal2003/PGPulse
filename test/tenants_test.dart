@@ -120,12 +120,7 @@ void main() {
             .read(ownerBedsProvider)
             .singleWhere((bed) => bed.id == '101A')
             .status,
-        BedStatus.paid,
-      );
-
-      expect(
-        container.read(leaveRequestsProvider.notifier).complete(request.id),
-        isTrue,
+        BedStatus.vacant,
       );
       expect(
         container

@@ -10,6 +10,7 @@ import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/booking_quote.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -113,6 +114,24 @@ void main() {
         .read(bookingsProvider)
         .map((booking) => booking.id)
         .toSet();
+    await container
+        .read(tenantExperienceProvider.notifier)
+        .saveProfile(
+          const TenantProfile(
+            fullName: 'Arun',
+            preferredCity: 'Chennai',
+            accommodation: 'No preference',
+            occupation: 'Student',
+            roomSharing: 'No preference',
+            foodPreference: 'No preference',
+            workplaceLocation: 'College',
+            photoPath: '/tmp/photo.jpg',
+            permanentAddress: 'Chennai',
+            emergencyContactName: 'Parent',
+            emergencyContactPhone: '9876543210',
+            idType: 'Masked Aadhaar',
+          ),
+        );
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -191,7 +210,7 @@ void main() {
         .where((bed) => bed.status == BedStatus.vacant)
         .first;
     final now = DateTime(2026, 12, 29);
-    Booking booking(String id, String bedId) => Booking(
+    Booking booking(String id, String bedId, {DateTime? createdAt}) => Booking(
       id: id,
       pgId: MockData.ownerPg.id,
       pgName: MockData.ownerPg.name,
@@ -203,15 +222,34 @@ void main() {
       moveIn: now,
       rent: 6000,
       bedCode: bedId,
-      createdAt: now,
+      createdAt: createdAt ?? now,
     );
 
-    final first = booking('request-1', vacantBed.id);
+    final first = booking(
+      'request-1',
+      vacantBed.id,
+      createdAt: now.subtract(const Duration(minutes: 1)),
+    );
+    final second = Booking(
+      id: 'request-2',
+      pgId: MockData.ownerPg.id,
+      pgName: MockData.ownerPg.name,
+      guestName: 'Second Tenant',
+      phone: '8888888888',
+      sharing: SharingType.two,
+      ac: false,
+      status: BookingStatus.requested,
+      moveIn: now,
+      rent: 6000,
+      bedCode: vacantBed.id,
+      createdAt: now,
+    );
     expect(container.read(bookingsProvider.notifier).request(first), isTrue);
+    expect(container.read(bookingsProvider.notifier).request(second), isTrue);
     expect(
       container
           .read(bookingsProvider.notifier)
-          .request(booking('request-2', vacantBed.id)),
+          .request(booking('request-duplicate', vacantBed.id)),
       isFalse,
     );
     expect(container.read(bookingsProvider.notifier).approve(first.id), isTrue);
@@ -220,7 +258,57 @@ void main() {
           .read(bookingsProvider)
           .singleWhere((item) => item.id == first.id)
           .status,
-      BookingStatus.confirmed,
+      BookingStatus.approved,
+    );
+    expect(
+      container
+          .read(bookingsProvider)
+          .singleWhere((item) => item.id == first.id)
+          .approvedAt,
+      isNotNull,
+    );
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == vacantBed.id)
+          .status,
+      BedStatus.vacant,
+    );
+    expect(
+      container
+          .read(tenantsProvider)
+          .any((tenant) => tenant.bedId == vacantBed.id),
+      isFalse,
+    );
+    expect(
+      container.read(bookingsProvider.notifier).approve(second.id),
+      isFalse,
+    );
+    expect(
+      container.read(bookingsProvider.notifier).recordPayment(first.id, 'GPay'),
+      isTrue,
+    );
+    final paid = container
+        .read(bookingsProvider)
+        .singleWhere((item) => item.id == first.id);
+    expect(paid.status, BookingStatus.confirmed);
+    expect(
+      paid.bookingAmount,
+      stayQuote(monthlyRent: 6000, moveInDate: now).rent,
+    );
+    expect(
+      container
+          .read(bookingsProvider)
+          .singleWhere((item) => item.id == second.id)
+          .status,
+      BookingStatus.cancelled,
+    );
+    expect(
+      container
+          .read(bookingsProvider)
+          .singleWhere((item) => item.id == second.id)
+          .rejectionReason,
+      'Bed taken. Choose another bed or PG.',
     );
     expect(
       container
@@ -237,6 +325,42 @@ void main() {
                 tenant.phone == first.phone && tenant.bedId == vacantBed.id,
           ),
       isTrue,
+    );
+
+    final occupiedBed = container
+        .read(ownerBedsProvider)
+        .where((bed) => bed.status == BedStatus.paid)
+        .first;
+    final occupiedTenant = container
+        .read(tenantsProvider)
+        .singleWhere((tenant) => tenant.id == occupiedBed.tenantId);
+    final rejectedOnOccupiedBed = booking(
+      'request-rejected-on-occupied',
+      occupiedBed.id,
+    );
+    expect(
+      container.read(bookingsProvider.notifier).request(rejectedOnOccupiedBed),
+      isTrue,
+    );
+    expect(
+      container
+          .read(bookingsProvider.notifier)
+          .reject(rejectedOnOccupiedBed.id, 'No availability'),
+      isTrue,
+    );
+    expect(
+      container
+          .read(ownerBedsProvider)
+          .singleWhere((bed) => bed.id == occupiedBed.id)
+          .status,
+      BedStatus.paid,
+    );
+    expect(
+      container
+          .read(tenantsProvider)
+          .singleWhere((tenant) => tenant.id == occupiedTenant.id)
+          .left,
+      isFalse,
     );
 
     final anotherVacantBed = container
@@ -262,6 +386,37 @@ void main() {
           .singleWhere((bed) => bed.id == anotherVacantBed.id)
           .status,
       BedStatus.vacant,
+    );
+
+    final expiryBed = container
+        .read(ownerBedsProvider)
+        .where((bed) => bed.status == BedStatus.vacant)
+        .first;
+    final expiring = booking('request-expiring', expiryBed.id);
+    expect(container.read(bookingsProvider.notifier).request(expiring), isTrue);
+    expect(
+      container.read(bookingsProvider.notifier).approve(expiring.id),
+      isTrue,
+    );
+    final expiringApprovedAt = container
+        .read(bookingsProvider)
+        .singleWhere((item) => item.id == expiring.id)
+        .approvedAt!;
+    container
+        .read(bookingsProvider.notifier)
+        .expireApproved(expiringApprovedAt.add(const Duration(hours: 7)));
+    expect(
+      container
+          .read(bookingsProvider)
+          .singleWhere((item) => item.id == expiring.id)
+          .status,
+      BookingStatus.expired,
+    );
+    expect(
+      container
+          .read(bookingsProvider.notifier)
+          .recordPayment(expiring.id, 'GPay'),
+      isFalse,
     );
   });
 }

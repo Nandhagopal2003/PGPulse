@@ -11,6 +11,7 @@ import 'package:pgpulse/features/tenant/explore_query.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:pgpulse/features/tenant/rent_payment_details_page.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/screens/my_stay/active_stay_card.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -34,7 +35,12 @@ class HomeScreen extends ConsumerWidget {
         for (final pg in inventory)
           if (pg.id == id) pg,
     ];
-    final activeStay = _findRentableStay(bookings, user?.phone);
+    final profile = ref.watch(tenantExperienceProvider).profile;
+    final activeStay = _findRentableStay(
+      bookings,
+      user?.phone,
+      idChecked: profile?.idStatus == 'Checked',
+    );
 
     if (activeStay == null) {
       return _NewTenantHome(
@@ -142,7 +148,11 @@ class HomeScreen extends ConsumerWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => PgDetailPage(pgId: pgId)));
   }
 
-  Booking? _findRentableStay(List<Booking> bookings, String? phone) {
+  Booking? _findRentableStay(
+    List<Booking> bookings,
+    String? phone, {
+    bool idChecked = true,
+  }) {
     if (phone == null) return null;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -150,6 +160,7 @@ class HomeScreen extends ConsumerWidget {
       final checkOut = booking.checkOut;
       if (booking.phone == phone &&
           booking.status == BookingStatus.confirmed &&
+          idChecked &&
           booking.actualMoveOutAt == null &&
           (checkOut == null ||
               !DateTime(

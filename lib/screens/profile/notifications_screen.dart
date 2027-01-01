@@ -11,6 +11,7 @@ import 'package:pgpulse/data/models/rent_ledger.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/features/owner/charges_calculation.dart';
 import 'package:pgpulse/features/owner/charges_page.dart';
 import 'package:pgpulse/features/owner/demo_owner_payments.dart';
@@ -24,7 +25,12 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
-    final stay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
+    final profile = ref.watch(tenantExperienceProvider).profile;
+    final stay = findActiveStay(
+      ref.watch(bookingsProvider),
+      user?.phone,
+      idChecked: profile?.idStatus == 'Checked',
+    );
     final complaints = complaintsForRole(
       complaints: ref.watch(activeComplaintsProvider),
       role: user?.role,

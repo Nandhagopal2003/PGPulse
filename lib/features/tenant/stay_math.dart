@@ -97,6 +97,7 @@ enum BookingWhen { upcoming, active, past }
 BookingWhen bookingWhen(Booking booking, DateTime today) {
   final day = dateOnly(today);
   if (booking.status == BookingStatus.cancelled ||
+      booking.status == BookingStatus.expired ||
       booking.actualMoveOutAt != null) {
     return BookingWhen.past;
   }
@@ -105,7 +106,9 @@ BookingWhen bookingWhen(Booking booking, DateTime today) {
     return BookingWhen.past;
   }
   final start = dateOnly(booking.moveIn);
-  if (start.isAfter(day) || booking.status == BookingStatus.requested) {
+  if (start.isAfter(day) ||
+      booking.status == BookingStatus.requested ||
+      booking.status == BookingStatus.approved) {
     return BookingWhen.upcoming;
   }
   return BookingWhen.active;

@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/screens/my_stay/active_stay_card.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,7 +20,12 @@ class SupportScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
-    final stay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
+    final profile = ref.watch(tenantExperienceProvider).profile;
+    final stay = findActiveStay(
+      ref.watch(bookingsProvider),
+      user?.phone,
+      idChecked: profile?.idStatus == 'Checked',
+    );
     final complaints = complaintsForRole(
       complaints: ref.watch(activeComplaintsProvider),
       role: user?.role,

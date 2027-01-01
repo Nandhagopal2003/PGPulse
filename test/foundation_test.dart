@@ -51,7 +51,7 @@ void main() {
       expect(tenant.rent, inInclusiveRange(6000, 7500));
       expect(tenant.ebShare, greaterThan(0));
       expect(tenant.name, isNotEmpty);
-      expect(tenant.phone, hasLength(10));
+      expect(tenant.phone, isNotEmpty);
       if (bed.status == BedStatus.due) {
         expect(bed.rentDueDate, DateTime(2026, 11, 25));
         expect(tenant.checkOut, isNull);

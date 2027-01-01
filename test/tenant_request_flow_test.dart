@@ -6,6 +6,7 @@ import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/features/owner/owner_home_page.dart';
 import 'package:pgpulse/screens/my_stay/my_stay_screen.dart';
 import 'package:pgpulse/screens/profile/support_screen.dart';
@@ -118,7 +119,7 @@ void main() {
       await tester.tap(find.text('Contact Warden'));
       await tester.pumpAndSettle();
       expect(find.text('Kumar'), findsOneWidget);
-      expect(find.text('+91 90000 00003'), findsOneWidget);
+      expect(find.text('+91 3'), findsOneWidget);
       expect(find.text('Call'), findsOneWidget);
       expect(find.text('WhatsApp'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
@@ -155,5 +156,24 @@ Future<ProviderContainer> _tenantContainer() async {
   await container
       .read(authProvider.notifier)
       .login(const AppUser(name: 'Arun', phone: '2', role: UserRole.tenant));
+  await container
+      .read(tenantExperienceProvider.notifier)
+      .saveProfile(
+        const TenantProfile(
+          fullName: 'Arun',
+          preferredCity: 'Chennai',
+          accommodation: 'No preference',
+          occupation: 'Student',
+          roomSharing: 'No preference',
+          foodPreference: 'No preference',
+          workplaceLocation: 'College',
+          photoPath: '/tmp/photo.jpg',
+          permanentAddress: 'Chennai',
+          emergencyContactName: 'Parent',
+          emergencyContactPhone: '9876543210',
+          idType: 'Masked Aadhaar',
+          idStatus: 'Checked',
+        ),
+      );
   return container;
 }

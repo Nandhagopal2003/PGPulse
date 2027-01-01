@@ -40,6 +40,7 @@ const _sharingOptions = [
   'No preference',
 ];
 const _foodOptions = ['Veg', 'Non-veg', 'Both', 'No preference'];
+const _idTypes = ['Passport', 'Voter ID', 'Masked Aadhaar'];
 
 class TenantProfileSetupPage extends ConsumerStatefulWidget {
   const TenantProfileSetupPage({
@@ -64,6 +65,9 @@ class _TenantProfileSetupPageState
   late final TextEditingController _cityController;
   late final TextEditingController _areaController;
   late final TextEditingController _workplaceController;
+  late final TextEditingController _addressController;
+  late final TextEditingController _emergencyNameController;
+  late final TextEditingController _emergencyPhoneController;
   late final TextEditingController _budgetController;
   final _imagePicker = ImagePicker();
 
@@ -72,6 +76,7 @@ class _TenantProfileSetupPageState
   String _occupation = 'Prefer not to say';
   String _sharing = 'No preference';
   String _food = 'No preference';
+  String? _idType;
   DateTime? _moveInDate;
   String? _photoPath;
   Set<String> _selectedFacilities = {};
@@ -100,6 +105,15 @@ class _TenantProfileSetupPageState
     _workplaceController = TextEditingController(
       text: profile?.workplaceLocation ?? '',
     );
+    _addressController = TextEditingController(
+      text: profile?.permanentAddress ?? '',
+    );
+    _emergencyNameController = TextEditingController(
+      text: profile?.emergencyContactName ?? '',
+    );
+    _emergencyPhoneController = TextEditingController(
+      text: profile?.emergencyContactPhone ?? '',
+    );
     _budgetController = TextEditingController(
       text: profile?.monthlyBudget?.toString() ?? '',
     );
@@ -110,6 +124,7 @@ class _TenantProfileSetupPageState
     _food = profile?.foodPreference ?? _food;
     _moveInDate = profile?.moveInDate;
     _photoPath = profile?.photoPath;
+    _idType = profile?.idType;
     _selectedFacilities = {...?profile?.facilities};
   }
 
@@ -120,6 +135,9 @@ class _TenantProfileSetupPageState
     _cityController.dispose();
     _areaController.dispose();
     _workplaceController.dispose();
+    _addressController.dispose();
+    _emergencyNameController.dispose();
+    _emergencyPhoneController.dispose();
     _budgetController.dispose();
     super.dispose();
   }
@@ -199,6 +217,7 @@ class _TenantProfileSetupPageState
     });
 
     final budget = int.tryParse(_budgetController.text.trim());
+    final existingProfile = ref.read(tenantExperienceProvider).profile;
     final profile = TenantProfile(
       fullName: _nameController.text.trim(),
       email: _emptyToNull(_emailController.text),
@@ -214,6 +233,11 @@ class _TenantProfileSetupPageState
       foodPreference: _food,
       facilities: _selectedFacilities,
       photoPath: _photoPath,
+      permanentAddress: _addressController.text.trim(),
+      emergencyContactName: _emergencyNameController.text.trim(),
+      emergencyContactPhone: _emergencyPhoneController.text.trim(),
+      idType: _idType,
+      idStatus: existingProfile?.idStatus ?? 'Not checked',
     );
 
     try {
@@ -285,8 +309,9 @@ class _TenantProfileSetupPageState
                                 child: CircleAvatar(
                                   radius: 42,
                                   backgroundColor: AppColors.background,
-                                  backgroundImage:
-                                      tenantProfilePhotoImage(_photoPath),
+                                  backgroundImage: tenantProfilePhotoImage(
+                                    _photoPath,
+                                  ),
                                   child:
                                       tenantProfilePhotoImage(_photoPath) ==
                                           null
@@ -349,6 +374,63 @@ class _TenantProfileSetupPageState
                                 'Live SMS verification is unavailable in this offline demo.',
                           ),
                         ),
+                        _fieldLabel('Permanent address *'),
+                        TextFormField(
+                          controller: _addressController,
+                          key: const ValueKey('tenant-permanent-address'),
+                          maxLines: 3,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            hintText: 'House, street, area, city and PIN',
+                          ),
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter your permanent address.'
+                              : null,
+                        ),
+                        _fieldLabel('Emergency / parent contact name *'),
+                        TextFormField(
+                          controller: _emergencyNameController,
+                          key: const ValueKey('tenant-emergency-name'),
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter an emergency contact name.'
+                              : null,
+                        ),
+                        _fieldLabel('Emergency / parent contact phone *'),
+                        TextFormField(
+                          controller: _emergencyPhoneController,
+                          key: const ValueKey('tenant-emergency-phone'),
+                          keyboardType: TextInputType.phone,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ],
+                          validator: (value) {
+                            final phone = (value ?? '').trim();
+                            if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
+                              return 'Enter a valid 10-digit phone number.';
+                            }
+                            return null;
+                          },
+                        ),
+                        _fieldLabel('ID type *'),
+                        DropdownButtonFormField<String>(
+                          key: const ValueKey('tenant-id-type'),
+                          value: _idType,
+                          items: [
+                            for (final type in _idTypes)
+                              DropdownMenuItem(value: type, child: Text(type)),
+                          ],
+                          onChanged: (value) => setState(() => _idType = value),
+                          validator: (value) =>
+                              value == null ? 'Choose an ID type.' : null,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Demo only: no ID number or image is stored. Status: ${ref.watch(tenantExperienceProvider).profile?.idStatus ?? 'Not checked'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         _fieldLabel('Email address (optional)'),
                         TextFormField(
                           controller: _emailController,
@@ -376,8 +458,14 @@ class _TenantProfileSetupPageState
                             hintText: 'Choose if you want to',
                           ),
                           items: const [
-                            DropdownMenuItem(value: '', child: Text('Not specified')),
-                            DropdownMenuItem(value: 'Woman', child: Text('Woman')),
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text('Not specified'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'Woman',
+                              child: Text('Woman'),
+                            ),
                             DropdownMenuItem(value: 'Man', child: Text('Man')),
                             DropdownMenuItem(
                               value: 'Non-binary',
@@ -411,10 +499,9 @@ class _TenantProfileSetupPageState
                             hintText: 'e.g. Chennai',
                             prefixIcon: Icon(Icons.location_city_outlined),
                           ),
-                          validator: (value) =>
-                              (value ?? '').trim().isEmpty
-                                  ? 'Enter your preferred city.'
-                                  : null,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter your preferred city.'
+                              : null,
                         ),
                         _fieldLabel('Preferred area (optional)'),
                         TextFormField(
@@ -425,14 +512,18 @@ class _TenantProfileSetupPageState
                             hintText: 'Neighbourhood or locality',
                           ),
                         ),
-                        _fieldLabel('College / workplace location (optional)'),
+                        _fieldLabel('College / workplace location *'),
                         TextFormField(
                           controller: _workplaceController,
+                          key: const ValueKey('tenant-workplace'),
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             hintText: 'College, office or landmark',
                           ),
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter your college or workplace.'
+                              : null,
                         ),
                         _fieldLabel('Preferred move-in date (optional)'),
                         OutlinedButton.icon(

@@ -12,6 +12,7 @@ import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/booking_quote.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 
 class BookingFlowPage extends ConsumerStatefulWidget {
   const BookingFlowPage({super.key, required this.pg, required this.opening});
@@ -109,6 +110,17 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
   Future<void> _sendRequest() async {
     final user = ref.read(authProvider);
     if (user == null || _sending) {
+      return;
+    }
+    final profile = ref.read(tenantExperienceProvider).profile;
+    if (profile == null || !profile.bookingProfileComplete) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Complete your tenant profile before sending a request.',
+          ),
+        ),
+      );
       return;
     }
     setState(() => _sending = true);

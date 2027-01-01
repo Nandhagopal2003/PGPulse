@@ -11,6 +11,7 @@ import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/booking_details_page.dart';
 import 'package:pgpulse/features/tenant/mock_upi_sheet.dart';
+import 'package:pgpulse/features/tenant/booking_quote.dart';
 import 'package:pgpulse/features/tenant/payment_receipt.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -19,6 +20,9 @@ class BookingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(bookingsProvider.notifier).expireApproved();
+    });
     final phone = ref.watch(authProvider)?.phone;
     final bookings =
         [
@@ -44,15 +48,37 @@ class BookingsPage extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: bookings.length,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _BookingCard(booking: bookings[index]),
+      itemBuilder: (context, index) => _BookingCard(
+        booking: bookings[index],
+        queuePosition: _queuePosition(bookings, bookings[index]),
+      ),
     );
   }
 }
 
+int _queuePosition(List<Booking> bookings, Booking booking) {
+  if (booking.status != BookingStatus.requested) return 0;
+  final queue =
+      bookings
+          .where(
+            (item) =>
+                item.pgId == booking.pgId &&
+                item.bedCode == booking.bedCode &&
+                item.status == BookingStatus.requested,
+          )
+          .toList()
+        ..sort(
+          (a, b) =>
+              (a.createdAt ?? a.moveIn).compareTo(b.createdAt ?? b.moveIn),
+        );
+  return queue.indexWhere((item) => item.id == booking.id) + 1;
+}
+
 class _BookingCard extends StatelessWidget {
-  const _BookingCard({required this.booking});
+  const _BookingCard({required this.booking, required this.queuePosition});
 
   final Booking booking;
+  final int queuePosition;
 
   @override
   Widget build(BuildContext context) {
@@ -64,12 +90,12 @@ class _BookingCard extends StatelessWidget {
         : '$moveIn - ${dateFormat.format(checkOut)}';
     final canDownload =
         booking.status == BookingStatus.confirmed && bookingHasPayment(booking);
-    final canPay =
-        booking.status == BookingStatus.confirmed &&
-        !bookingHasPayment(booking);
+    final canPay = booking.status == BookingStatus.approved;
     final color = switch (booking.status) {
       BookingStatus.requested => const Color(0xFFB45309),
+      BookingStatus.approved => AppColors.due,
       BookingStatus.confirmed => AppColors.paid,
+      BookingStatus.expired => AppColors.textMuted,
       BookingStatus.cancelled => AppColors.textMuted,
     };
 
@@ -100,10 +126,20 @@ class _BookingCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (booking.status == BookingStatus.requested) ...[
+            Text(
+              queuePosition == 1
+                  ? 'Waiting for owner approval'
+                  : 'In queue - ${_ordinal(queuePosition)}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (booking.status == BookingStatus.approved) ...[
             const Text(
-              'Waiting for owner approval',
+              'Approved - pay within 6 hours',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
+            Text(_paymentTimeLeft(booking)),
             const SizedBox(height: 16),
           ],
           if (booking.status == BookingStatus.cancelled &&
@@ -166,9 +202,13 @@ class _BookingCard extends StatelessWidget {
   }
 
   Future<void> _pay(BuildContext context) async {
+    final amount = stayQuote(
+      monthlyRent: booking.rent,
+      moveInDate: booking.moveIn,
+    ).rent;
     final app = await showMockUpiSheet(
       context,
-      amount: booking.rent,
+      amount: amount,
       title: 'Demo payment after approval',
     );
     if (app == null || !context.mounted) {
@@ -202,6 +242,28 @@ class _BookingCard extends StatelessWidget {
       }
       _showReceiptError(context);
     }
+  }
+
+  String _paymentTimeLeft(Booking booking) {
+    final approvedAt = booking.approvedAt;
+    if (approvedAt == null) return 'Approval time unavailable';
+    final remaining = approvedAt
+        .add(const Duration(hours: 6))
+        .difference(DateTime.now());
+    if (remaining.isNegative) return 'Payment window expired';
+    final hours = remaining.inHours;
+    final minutes = remaining.inMinutes.remainder(60);
+    return '$hours h ${minutes.toString().padLeft(2, '0')} m left';
+  }
+
+  String _ordinal(int position) {
+    if (position >= 11 && position <= 13) return '${position}th';
+    return '$position${switch (position % 10) {
+      1 => 'st',
+      2 => 'nd',
+      3 => 'rd',
+      _ => 'th',
+    }}';
   }
 
   void _showReceiptError(BuildContext context) {
