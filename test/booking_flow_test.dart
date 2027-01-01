@@ -100,7 +100,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      SessionKeys.phone: '9000000002',
+      SessionKeys.phone: '2',
       SessionKeys.name: 'Arun',
       SessionKeys.role: 'tenant',
     });

@@ -383,8 +383,8 @@ void main() {
   });
 
   test('public demo lookup excludes internal roles', () {
-    expect(demoAccountFor('9000000003'), isNull);
-    expect(demoAccountFor('9000000004'), isNull);
+    expect(demoAccountFor('3'), isNull);
+    expect(demoAccountFor('4'), isNull);
     expect(
       demoAccountsFor(includeInternal: false).map((account) => account.role),
       containsAll([UserRole.tenant]),
@@ -406,7 +406,7 @@ void main() {
 
     await tester.tap(find.text('Log in').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), '9000000003');
+    await tester.enterText(find.byType(TextField).at(1), '3');
     await tester.tap(find.text('Log in').last);
     await tester.pumpAndSettle();
     expect(find.text('Verification Code'), findsOneWidget);
@@ -415,7 +415,7 @@ void main() {
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
-    expect(prefs.getString(SessionKeys.phone), '9000000003');
+    expect(prefs.getString(SessionKeys.phone), '3');
     expect(prefs.getString(SessionKeys.role), UserRole.warden.name);
   });
 
@@ -434,7 +434,7 @@ void main() {
 
     await tester.tap(find.text('Log in').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), '9000000004');
+    await tester.enterText(find.byType(TextField).at(1), '4');
     await tester.tap(find.text('Log in').last);
     await tester.pumpAndSettle();
     expect(find.text('Verification Code'), findsOneWidget);
@@ -443,7 +443,7 @@ void main() {
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
-    expect(prefs.getString(SessionKeys.phone), '9000000004');
+    expect(prefs.getString(SessionKeys.phone), '4');
     expect(prefs.getString(SessionKeys.role), UserRole.admin.name);
   });
 
@@ -466,7 +466,7 @@ void main() {
     await tester.tap(find.text('Ramesh'));
     await tester.pumpAndSettle();
 
-    expect(prefs.getString(SessionKeys.phone), '9000000001');
+    expect(prefs.getString(SessionKeys.phone), '1');
     expect(find.text('Hello, Ramesh'), findsOneWidget);
     expect(find.text('Admin Verified'), findsOneWidget);
     expect(
@@ -510,10 +510,10 @@ void main() {
     );
     SharedPreferences.setMockInitialValues({
       AppOnboardingKeys.complete: true,
-      SessionKeys.phone: '9000000002',
+      SessionKeys.phone: '2',
       SessionKeys.name: 'Arun',
       SessionKeys.role: 'tenant',
-      TenantExperienceKeys.profile('9000000002'): jsonEncode(profile.toJson()),
+      TenantExperienceKeys.profile('2'): jsonEncode(profile.toJson()),
     });
     final prefs = await SharedPreferences.getInstance();
 
@@ -526,7 +526,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hi, Arun'), findsOneWidget);
-    expect(prefs.getString(SessionKeys.phone), '9000000002');
+    expect(prefs.getString(SessionKeys.phone), '2');
     expect(prefs.getString(SessionKeys.name), 'Arun');
     expect(prefs.getString(SessionKeys.role), 'tenant');
   });

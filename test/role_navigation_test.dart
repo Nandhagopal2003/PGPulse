@@ -26,7 +26,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({
       AppOnboardingKeys.complete: true,
-      SessionKeys.phone: '9000000003',
+      SessionKeys.phone: '3',
       SessionKeys.name: 'Kumar',
       SessionKeys.role: UserRole.warden.name,
       SessionKeys.wardenInvitationId: 'staff_kumar',
@@ -55,13 +55,7 @@ void main() {
 
     await container
         .read(authProvider.notifier)
-        .login(
-          const AppUser(
-            name: 'Ramesh',
-            phone: '9000000001',
-            role: UserRole.owner,
-          ),
-        );
+        .login(const AppUser(name: 'Ramesh', phone: '1', role: UserRole.owner));
     await tester.pumpAndSettle();
 
     expect(find.byType(OwnerShell), findsOneWidget);

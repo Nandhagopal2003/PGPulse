@@ -393,9 +393,9 @@ class OwnerApplicationsNotifier
   List<OwnerApplication> get defaultValues => [
     OwnerApplication(
       id: 'owner_application_seed',
-      ownerId: '9000000001',
+      ownerId: '1',
       ownerName: 'Ramesh',
-      mobile: '9000000001',
+      mobile: '1',
       email: 'ramesh@example.com',
       businessName: "Sri Balaji Men's PG",
       address: 'Ambattur, Chennai',
@@ -636,10 +636,10 @@ class WardenAssignmentsNotifier
   List<WardenAssignment> get defaultValues => const [
     WardenAssignment(
       id: 'warden_assignment_seed',
-      ownerId: '9000000001',
+      ownerId: '1',
       wardenInvitationId: 'staff_kumar',
       pgId: AppConstants.ownerPgId,
-      phone: '9000000003',
+      phone: '3',
       name: 'Kumar',
       active: true,
     ),
@@ -1208,7 +1208,7 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
     StaffMember(
       id: 'staff_kumar',
       name: 'Kumar',
-      phone: '9000000003',
+      phone: '3',
       building: "Sri Balaji Men's PG",
     ),
     StaffMember(

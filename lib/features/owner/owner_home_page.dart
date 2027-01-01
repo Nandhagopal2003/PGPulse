@@ -4,6 +4,7 @@ import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/stat_card.dart';
+import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/tenant_request.dart';
@@ -68,6 +69,13 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
     final requests = ref
         .watch(tenantRequestsProvider)
         .where((item) => item.pgId == pg.id)
+        .toList();
+    final bookingRequests = ref
+        .watch(bookingsProvider)
+        .where(
+          (item) =>
+              item.pgId == pg.id && item.status == BookingStatus.requested,
+        )
         .toList();
 
     return ListView(
@@ -198,7 +206,11 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
             child: const Text('No expense entries for this month'),
           )
         else
-          _RequestsContent(requests: requests, complaints: complaints),
+          _RequestsContent(
+            requests: requests,
+            complaints: complaints,
+            bookingRequests: bookingRequests,
+          ),
       ],
     );
   }
@@ -406,9 +418,14 @@ class _Metric extends StatelessWidget {
 }
 
 class _RequestsContent extends StatelessWidget {
-  const _RequestsContent({required this.requests, required this.complaints});
+  const _RequestsContent({
+    required this.requests,
+    required this.complaints,
+    required this.bookingRequests,
+  });
   final List<TenantRequest> requests;
   final List<dynamic> complaints;
+  final List<Booking> bookingRequests;
 
   @override
   Widget build(BuildContext context) {
@@ -416,6 +433,15 @@ class _RequestsContent extends StatelessWidget {
         items.where((item) => item.status == status).length;
     return Column(
       children: [
+        _StatusCard(
+          title: 'Booking Requests',
+          counts: [('Pending', bookingRequests.length, AppColors.due)],
+          action: 'View Booking Requests ->',
+          onAction: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TenantRequestsPage()),
+          ),
+        ),
+        const SizedBox(height: 12),
         _StatusCard(
           title: 'Tenant Requests',
           counts: [

@@ -29,13 +29,7 @@ void main() {
     addTearDown(container.dispose);
     await container
         .read(authProvider.notifier)
-        .login(
-          const AppUser(
-            name: 'Arun',
-            phone: '9000000002',
-            role: UserRole.tenant,
-          ),
-        );
+        .login(const AppUser(name: 'Arun', phone: '2', role: UserRole.tenant));
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -68,13 +62,7 @@ void main() {
     addTearDown(container.dispose);
     await container
         .read(authProvider.notifier)
-        .login(
-          const AppUser(
-            name: 'Arun',
-            phone: '9000000002',
-            role: UserRole.tenant,
-          ),
-        );
+        .login(const AppUser(name: 'Arun', phone: '2', role: UserRole.tenant));
     final today = DateTime.now();
     container
         .read(bookingsProvider.notifier)
@@ -84,7 +72,7 @@ void main() {
             pgId: 'pg_guindy',
             pgName: 'Test PG',
             guestName: 'Arun',
-            phone: '9000000002',
+            phone: '2',
             sharing: SharingType.two,
             ac: false,
             status: BookingStatus.confirmed,

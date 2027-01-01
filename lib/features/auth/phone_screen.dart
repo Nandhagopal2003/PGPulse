@@ -82,6 +82,17 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       return;
     }
 
+    final demoAccount = demoAccountFor(
+      phone,
+      includeInternal: true,
+      accounts: ref.read(demoAccountsProvider),
+    );
+    if (demoAccount != null) {
+      setState(() => _error = null);
+      await Navigator.of(context).pushNamed(AuthRoutes.otp, arguments: phone);
+      return;
+    }
+
     final e164 = '+${_selectedCountry.fullCountryCode}$phone';
     final isoCode = IsoCode.values.where(
       (code) => code.name == _selectedCountry.code,

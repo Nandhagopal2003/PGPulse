@@ -73,11 +73,7 @@ void main() {
       await container
           .read(authProvider.notifier)
           .login(
-            const AppUser(
-              name: 'Ramesh',
-              phone: '9000000001',
-              role: UserRole.owner,
-            ),
+            const AppUser(name: 'Ramesh', phone: '1', role: UserRole.owner),
           );
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -90,7 +86,7 @@ void main() {
       await tester.tap(find.text('Requests & Complaints'));
       await tester.pumpAndSettle();
       expect(find.text('Tenant Requests'), findsOneWidget);
-      expect(find.text('Pending'), findsNWidgets(2));
+      expect(find.text('Pending'), findsNWidgets(3));
       await tester.ensureVisible(find.text('View All Requests ->'));
       await tester.tap(find.text('View All Requests ->'));
       await tester.pumpAndSettle();
@@ -158,8 +154,6 @@ Future<ProviderContainer> _tenantContainer() async {
   );
   await container
       .read(authProvider.notifier)
-      .login(
-        const AppUser(name: 'Arun', phone: '9000000002', role: UserRole.tenant),
-      );
+      .login(const AppUser(name: 'Arun', phone: '2', role: UserRole.tenant));
   return container;
 }

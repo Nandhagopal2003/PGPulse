@@ -174,31 +174,16 @@ class DemoAccountDraft {
 }
 
 const demoAccounts = <DemoAccount>[
+  DemoAccount(phone: '1', name: 'Ramesh', role: UserRole.owner, isSeeded: true),
+  DemoAccount(phone: '2', name: 'Arun', role: UserRole.tenant, isSeeded: true),
   DemoAccount(
-    phone: '9000000001',
-    name: 'Ramesh',
-    role: UserRole.owner,
-    isSeeded: true,
-  ),
-  DemoAccount(
-    phone: '9000000002',
-    name: 'Arun',
-    role: UserRole.tenant,
-    isSeeded: true,
-  ),
-  DemoAccount(
-    phone: '9000000003',
+    phone: '3',
     name: 'Kumar',
     role: UserRole.warden,
     wardenInvitationId: 'staff_kumar',
     isSeeded: true,
   ),
-  DemoAccount(
-    phone: '9000000004',
-    name: 'Nandha',
-    role: UserRole.admin,
-    isSeeded: true,
-  ),
+  DemoAccount(phone: '4', name: 'Nandha', role: UserRole.admin, isSeeded: true),
 ];
 
 List<DemoAccount> decodeDemoAccounts(String? encoded) {
@@ -213,7 +198,27 @@ List<DemoAccount> decodeDemoAccounts(String? encoded) {
     if (account == null) {
       throw const FormatException('A stored demo account is invalid.');
     }
-    accounts.add(account);
+    final shortPhone = switch (account.phone) {
+      '9000000001' => '1',
+      '9000000002' => '2',
+      '9000000003' => '3',
+      '9000000004' => '4',
+      _ => account.phone,
+    };
+    accounts.add(
+      shortPhone == account.phone
+          ? account
+          : DemoAccount(
+              phone: shortPhone,
+              name: account.name,
+              role: account.role,
+              email: account.email,
+              passwordSalt: account.passwordSalt,
+              passwordHash: account.passwordHash,
+              wardenInvitationId: account.wardenInvitationId,
+              isSeeded: account.isSeeded,
+            ),
+    );
   }
   return accounts;
 }

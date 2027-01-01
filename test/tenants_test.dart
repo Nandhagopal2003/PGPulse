@@ -86,7 +86,7 @@ void main() {
         pgId: 'pg_balaji',
         bookingId: 'booking_test',
         tenantName: 'Arun',
-        tenantPhone: '9000000002',
+        tenantPhone: '2',
         bedId: '101A',
         roomNumber: '101',
         requestedMoveOut: DateTime(2026, 12, 20),

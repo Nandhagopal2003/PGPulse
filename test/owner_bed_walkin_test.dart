@@ -220,11 +220,7 @@ Future<_OwnerSetup> _ownerContainer() async {
   await container
       .read(authProvider.notifier)
       .login(
-        const AppUser(
-          name: 'Test Owner',
-          phone: '9000000001',
-          role: UserRole.owner,
-        ),
+        const AppUser(name: 'Test Owner', phone: '1', role: UserRole.owner),
       );
   return _OwnerSetup(container, store);
 }
